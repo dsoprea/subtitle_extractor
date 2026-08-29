@@ -5,9 +5,9 @@
 ## Docker
 
 - **`./script/build.sh [image_tag]`** — export `requirements.docker.txt`, then `docker build` (default tag `vob_subtitle_extractor:latest`). Bundles `ffmpeg`, `lsdvd`, MKVToolNix, Tesseract, `subtile-ocr`, `pgsocr`, and the package.
-- **`./script/run.sh titles DISC_ROOT`** — build the image on demand if needed, then run `titles` with the disc bind-mounted read-only at the same absolute path.
-- **`./script/run.sh list_titles DISC_ROOT`** — build the image on demand if needed, then run `list_titles` with the disc bind-mounted read-only at the same absolute path.
-- **`./script/run.sh list_subtitles DISC_ROOT TITLE_NUMBER`** — build the image on demand if needed, then run `list_subtitles` with the disc bind-mounted read-only at the same absolute path. Rebuild with `./script/build.sh` after code changes.
+- **`./script/run.sh titles DISC_ROOT`** — build or rebuild the image when needed, then run `titles` with the disc bind-mounted read-only at the same absolute path.
+- **`./script/run.sh list_titles DISC_ROOT`** — build or rebuild when needed, then run `list_titles` with the disc bind-mounted read-only at the same absolute path.
+- **`./script/run.sh list_subtitles DISC_ROOT TITLE_NUMBER`** — build or rebuild when needed, then run `list_subtitles` with the disc bind-mounted read-only at the same absolute path. `run.sh` compares source mtimes to the local image and rebuilds automatically after code edits; run `./script/build.sh` to force a rebuild.
 - **`./script/run.sh extract DISC_ROOT TITLE_NUMBER OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX`** — build on demand if needed, then run `extract` with disc (ro) and output directory (rw) bind-mounted at the same absolute paths. Extract flags pass through after `TRACK_INDEX`.
 
 ## CLI

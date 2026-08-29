@@ -6,7 +6,7 @@ Pre-muxed `.mkv` files are **not** accepted as input.
 
 ## Docker (recommended)
 
-`run.sh` builds the image on demand the first time it is needed (plain `docker build`, not buildx):
+`run.sh` builds the image on demand the first time it is needed, and rebuilds when `src/`, `pyproject.toml`, the Dockerfile, or `script/build.sh` change (plain `docker build`, not buildx):
 
 ```bash
 cd vob_subtitle_extractor

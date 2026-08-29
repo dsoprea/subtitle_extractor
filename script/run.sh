@@ -11,6 +11,7 @@
 set -euo pipefail
 
 SCRIPT_DIRECTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIRECTORY/.." && pwd)"
 BUILD_SCRIPT_FILEPATH="${SCRIPT_DIRECTORY}/build.sh"
 IMAGE_TAG="vob_subtitle_extractor:latest"
 
@@ -24,9 +25,9 @@ Usage:
 
 Bind-mount disc_root (read-only) and output_directory_path (read-write) using the
 same absolute host paths inside the container. Builds the Docker image on demand
-when it is not already present locally (vob_subtitle_extractor:latest).
+when it is missing or when project source is newer than the local image.
 
-Rebuild after code changes: ./script/build.sh
+Force a rebuild anytime: ./script/build.sh
 
   -h, --help         Show this help
 USAGE
@@ -51,16 +52,63 @@ is_image_present_locally() {
   docker image inspect "$IMAGE_TAG" >/dev/null 2>&1
 }
 
-ensure_image_available() {
-  if is_image_present_locally; then
+get_image_created_epoch() {
+  local IMAGE_CREATED_RAW
+
+  IMAGE_CREATED_RAW="$(docker image inspect --format '{{.Created}}' "$IMAGE_TAG")"
+  date -d "$IMAGE_CREATED_RAW" +%s.%N
+}
+
+get_newest_project_source_epoch() {
+  find \
+    "$PROJECT_ROOT/src" \
+    "$PROJECT_ROOT/pyproject.toml" \
+    "$PROJECT_ROOT/Dockerfile" \
+    "$PROJECT_ROOT/script/build.sh" \
+    -type f \
+    -printf '%T@\n' \
+    | sort -n \
+    | tail -1
+}
+
+is_image_stale() {
+  local IMAGE_CREATED_EPOCH
+  local NEWEST_SOURCE_EPOCH
+
+  if ! is_image_present_locally; then
     return 0
   fi
 
-  echo "Image not found locally; building ${IMAGE_TAG}" >&2
+  IMAGE_CREATED_EPOCH="$(get_image_created_epoch)"
+  NEWEST_SOURCE_EPOCH="$(get_newest_project_source_epoch)"
+
+  if [[ "$NEWEST_SOURCE_EPOCH" == "" ]]; then
+    return 1
+  fi
+
+  awk -v source_epoch="$NEWEST_SOURCE_EPOCH" -v image_epoch="$IMAGE_CREATED_EPOCH" \
+    'BEGIN { exit !(source_epoch > image_epoch) }'
+}
+
+build_image() {
+  echo "Building ${IMAGE_TAG}" >&2
   "$BUILD_SCRIPT_FILEPATH" "$IMAGE_TAG"
 
   if ! is_image_present_locally; then
     die "Docker build did not produce image: ${IMAGE_TAG}"
+  fi
+}
+
+ensure_image_available() {
+  if ! is_image_present_locally; then
+    echo "Image not found locally; building ${IMAGE_TAG}" >&2
+    build_image
+    return 0
+  fi
+
+  if is_image_stale; then
+    echo "Project source is newer than ${IMAGE_TAG}; rebuilding" >&2
+    build_image
   fi
 }
 
