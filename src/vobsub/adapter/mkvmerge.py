@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import subprocess
 
 import vobsub.adapter.subprocess_run
 
@@ -12,6 +13,42 @@ def ensure_mkvmerge_available():
     """Raise FileNotFoundError when mkvmerge is not on PATH."""
 
     vobsub.adapter.subprocess_run.ensure_command_available(MKVMERGE_COMMAND)
+
+
+def _run_mkvmerge_checked(command_arguments, *, error_detail, output_mkv_filepath=None):
+    """Run mkvmerge; accept exit code 1 when warnings produced a non-empty output."""
+
+    completed = subprocess.run(
+        command_arguments,
+        capture_output=True,
+        text=True)
+
+    if completed.returncode == 0:
+        return completed
+
+    if (
+            completed.returncode == 1
+            and output_mkv_filepath is not None
+            and os.path.isfile(output_mkv_filepath)
+            and os.path.getsize(output_mkv_filepath) > 0):
+        return completed
+
+    stderr_text = completed.stderr.strip()
+    stdout_text = completed.stdout.strip()
+
+    if stderr_text == "" and stdout_text != "":
+        stderr_text = stdout_text
+
+    if stderr_text == "":
+        stderr_text = "(no stderr)"
+
+    raise vobsub.adapter.subprocess_run.SubprocessCommandError(
+        "{error_detail}\ncommand: {command}\nexit code: {exit_code}"
+        "\nstderr:\n{stderr}".format(
+            error_detail=error_detail,
+            command=" ".join(command_arguments),
+            exit_code=completed.returncode,
+            stderr=stderr_text))
 
 
 def run_identify_json(mkvmerge_source):
@@ -89,9 +126,13 @@ def run_mux_append_sources(
             "+{append_input_filepath}".format(
                 append_input_filepath=append_input_filepath))
 
-    vobsub.adapter.subprocess_run.run_command_checked(
+    if os.path.isfile(output_mkv_filepath):
+        os.remove(output_mkv_filepath)
+
+    _run_mkvmerge_checked(
         command_arguments,
-        error_detail="mkvmerge append mux failed")
+        error_detail="mkvmerge append mux failed",
+        output_mkv_filepath=output_mkv_filepath)
 
     if not os.path.isfile(output_mkv_filepath):
         raise RuntimeError(

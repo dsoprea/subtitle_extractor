@@ -14,17 +14,17 @@ def _list_title_vob_filepaths(disc_input):
     return title_vob_filepaths
 
 
-def _filter_vob_filepaths_with_subtitle_stream(
+def _filter_vob_filepaths_with_dvd_subtitle_stream(
         title_vob_filepaths,
-        subtitle_stream_index):
-    """Return VOB filepaths that contain subtitle_stream_index."""
+        dvd_stream_id):
+    """Return VOB filepaths that contain dvd_stream_id."""
 
     matching_vob_filepaths = []
 
     for vob_filepath in title_vob_filepaths:
-        subtitle_stream_count = vobsub.adapter.ffprobe.count_subtitle_streams(
-            vob_filepath)
-        if subtitle_stream_count > subtitle_stream_index:
+        if vobsub.adapter.ffprobe.vob_filepath_has_dvd_subtitle_stream(
+                vob_filepath,
+                dvd_stream_id):
             matching_vob_filepaths.append(vob_filepath)
 
     return matching_vob_filepaths
@@ -61,38 +61,42 @@ def _merge_segment_mkv_filepaths(segment_mkv_filepaths, output_mkv_filepath):
 
 def build_dvd_subtitle_temp_mkv(
         disc_input,
-        subtitle_stream_index,
+        dvd_stream_id,
         output_mkv_filepath):
     """Mux one DVD subtitle stream from title VOBs into output_mkv_filepath."""
 
     output_directory_path = os.path.dirname(output_mkv_filepath)
     title_vob_filepaths = _list_title_vob_filepaths(disc_input)
-    matching_vob_filepaths = _filter_vob_filepaths_with_subtitle_stream(
+    matching_vob_filepaths = _filter_vob_filepaths_with_dvd_subtitle_stream(
         title_vob_filepaths,
-        subtitle_stream_index)
+        dvd_stream_id)
 
     if len(matching_vob_filepaths) == 0:
         raise RuntimeError(
-            "no title VOB files contain subtitle stream index "
-            "{subtitle_stream_index}".format(
-                subtitle_stream_index=subtitle_stream_index))
+            "no title VOB files contain DVD subtitle stream id "
+            "0x{stream_id:02x}".format(
+                stream_id=dvd_stream_id))
 
     segment_mkv_filepaths = []
     segment_index = 0
 
-    for vob_filepath in matching_vob_filepaths:
-        segment_mkv_filepath = _build_segment_mkv_filepath(
-            output_directory_path,
-            segment_index)
-        vobsub.adapter.ffmpeg.run_extract_dvd_subtitle_stream(
-            vob_filepath,
-            subtitle_stream_index,
-            segment_mkv_filepath)
-        segment_mkv_filepaths.append(segment_mkv_filepath)
-        segment_index = segment_index + 1
+    try:
+        for vob_filepath in matching_vob_filepaths:
+            segment_mkv_filepath = _build_segment_mkv_filepath(
+                output_directory_path,
+                segment_index)
+            vobsub.adapter.ffmpeg.run_extract_dvd_subtitle_stream(
+                vob_filepath,
+                dvd_stream_id,
+                segment_mkv_filepath)
+            segment_mkv_filepaths.append(segment_mkv_filepath)
+            segment_index = segment_index + 1
 
-    _merge_segment_mkv_filepaths(segment_mkv_filepaths, output_mkv_filepath)
+        if os.path.isfile(output_mkv_filepath):
+            os.remove(output_mkv_filepath)
 
-    for segment_mkv_filepath in segment_mkv_filepaths:
-        if os.path.isfile(segment_mkv_filepath):
-            os.remove(segment_mkv_filepath)
+        _merge_segment_mkv_filepaths(segment_mkv_filepaths, output_mkv_filepath)
+    finally:
+        for segment_mkv_filepath in segment_mkv_filepaths:
+            if os.path.isfile(segment_mkv_filepath):
+                os.remove(segment_mkv_filepath)

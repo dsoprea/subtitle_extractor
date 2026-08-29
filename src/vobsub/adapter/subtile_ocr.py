@@ -25,19 +25,12 @@ def run_subtile_ocr(
 
     command_arguments = [
         SUBTILE_OCR_COMMAND,
-        "-l",
+        "--lang",
         tesseract_language,
-        "-o",
+        "--output",
         output_srt_filepath,
+        idx_filepath,
     ]
-
-    if ifo_filepath is not None:
-        command_arguments.extend([
-            "--ifo",
-            ifo_filepath,
-        ])
-
-    command_arguments.append(idx_filepath)
 
     vobsub.adapter.subprocess_run.run_command_checked(
         command_arguments,

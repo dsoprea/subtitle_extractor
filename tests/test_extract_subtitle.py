@@ -176,7 +176,7 @@ def test_extract_vobsub_calls_subtile_ocr(
     assert os.path.isfile(output_srt_filepath)
     mock_build_dvd_subtitle_temp_mkv.assert_called_once_with(
         dvd_disc_input,
-        0,
+        0x20,
         os.path.join(output_directory_path, ".vobsub_temp_0.mkv"))
     mock_run_subtile_ocr.assert_called_once()
     call_args = mock_run_subtile_ocr.call_args

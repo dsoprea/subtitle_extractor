@@ -1,5 +1,6 @@
 import os
 
+import vobsub.adapter.ffprobe
 import vobsub.adapter.subprocess_run
 
 
@@ -14,13 +15,25 @@ def ensure_ffmpeg_available():
 
 def run_extract_dvd_subtitle_stream(
         vob_filepath,
-        subtitle_stream_index,
+        dvd_stream_id,
         output_mkv_filepath):
     """Extract one DVD subtitle stream from vob_filepath to output_mkv_filepath."""
 
     ensure_ffmpeg_available()
 
-    subtitle_map = "0:s:{subtitle_stream_index}".format(
+    subtitle_stream_index = (
+        vobsub.adapter.ffprobe.find_subtitle_stream_index_for_dvd_stream_id(
+            vob_filepath,
+            dvd_stream_id))
+
+    if subtitle_stream_index is None:
+        raise RuntimeError(
+            "VOB file does not contain DVD subtitle stream id "
+            "0x{stream_id:02x}: {vob_filepath}".format(
+                stream_id=dvd_stream_id,
+                vob_filepath=vob_filepath))
+
+    stream_map = "0:{subtitle_stream_index}".format(
         subtitle_stream_index=subtitle_stream_index)
 
     command_arguments = [
@@ -30,7 +43,7 @@ def run_extract_dvd_subtitle_stream(
         "-i",
         vob_filepath,
         "-map",
-        subtitle_map,
+        stream_map,
         "-c",
         "copy",
         output_mkv_filepath,

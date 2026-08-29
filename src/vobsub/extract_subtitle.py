@@ -125,7 +125,7 @@ def _build_extract_prefix(output_directory_path, track_index):
 
     return os.path.join(
         output_directory_path,
-        ".vobsub_extract_{track_index}".format(track_index=track_index))
+        "vobsub_extract_{track_index}".format(track_index=track_index))
 
 
 def _find_extracted_filepath(output_directory_path, track_index, extension):
@@ -318,9 +318,14 @@ def extract_subtitle_track(
         track_index)
 
     if disc_input.disc_kind == vobsub.config.disc_input.DISC_KIND_DVD_FOLDER:
+        if subtitle_stream_record.dvd_stream_id is None:
+            raise ValueError(
+                "DVD subtitle track is missing dvd_stream_id for "
+                "track_index={track_index}".format(track_index=track_index))
+
         vobsub.dvd_subtitle_extract.build_dvd_subtitle_temp_mkv(
             disc_input,
-            track_index,
+            subtitle_stream_record.dvd_stream_id,
             temp_mkv_filepath)
         temp_mkv_track_id = 0
     else:
