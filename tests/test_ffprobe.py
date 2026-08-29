@@ -37,3 +37,56 @@ def test_find_subtitle_stream_index_for_dvd_stream_id_returns_none_when_missing(
         0x22)
 
     assert stream_index is None
+
+
+@mock.patch("vobsub.adapter.ffprobe._probe_vob_video_duration_seconds")
+def test_resolve_title_vob_durations_replaces_single_outlier(
+        mock_probe_vob_video_duration_seconds):
+    """One ffprobe duration outlier is replaced from the title length residual."""
+
+    mock_probe_vob_video_duration_seconds.side_effect = [
+        1196.0,
+        1191.0,
+        None,
+        282.0,
+    ]
+
+    title_vob_durations = vobsub.adapter.ffprobe._resolve_title_vob_durations(
+        [
+            "/path/VTS_01_1.VOB",
+            "/path/VTS_01_2.VOB",
+            "/path/VTS_01_7.VOB",
+            "/path/VTS_01_8.VOB",
+        ],
+        7666.6)
+
+    assert title_vob_durations == [1196.0, 1191.0, 4997.6, 282.0]
+
+
+@mock.patch("vobsub.adapter.ffprobe._probe_vob_video_duration_seconds")
+def test_compute_title_vob_playback_offsets_skips_outlier_duration(
+        mock_probe_vob_video_duration_seconds):
+    """Playback offsets ignore bogus ffprobe durations on title VOB files."""
+
+    mock_probe_vob_video_duration_seconds.side_effect = [
+        1196.0,
+        1191.0,
+        None,
+        282.0,
+    ]
+
+    playback_offsets = vobsub.adapter.ffprobe.compute_title_vob_playback_offsets(
+        [
+            "/path/VTS_01_1.VOB",
+            "/path/VTS_01_2.VOB",
+            "/path/VTS_01_7.VOB",
+            "/path/VTS_01_8.VOB",
+        ],
+        7666.6)
+
+    assert playback_offsets == [
+        ("/path/VTS_01_1.VOB", 0.0),
+        ("/path/VTS_01_2.VOB", 1196.0),
+        ("/path/VTS_01_7.VOB", 2387.0),
+        ("/path/VTS_01_8.VOB", 7384.6),
+    ]

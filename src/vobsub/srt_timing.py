@@ -6,6 +6,8 @@ import vobsub.ass_to_srt
 _SRT_TIMESTAMP_PATTERN = re.compile(
     r"^(\d{2}):(\d{2}):(\d{2}),(\d{3}) --> (\d{2}):(\d{2}):(\d{2}),(\d{3})$")
 
+_MAX_SRT_CONTINUOUS_GAP_SECONDS = 3600.0
+
 
 def _parse_srt_timestamp_to_seconds(timestamp_text):
     """Parse one SubRip timestamp to seconds."""
@@ -60,6 +62,82 @@ def _format_srt_timing_line(start_seconds, end_seconds):
         end_timestamp=vobsub.ass_to_srt._format_srt_timestamp(end_seconds))
 
 
+def _parse_srt_cue_records(input_lines):
+    """Parse SubRip lines into cue records with timing and text lines."""
+
+    cue_records = []
+    cue_lines = []
+
+    for line in input_lines:
+        if line.strip() == "":
+            if len(cue_lines) > 0:
+                cue_records.append(cue_lines)
+                cue_lines = []
+            continue
+
+        cue_lines.append(line)
+
+    if len(cue_lines) > 0:
+        cue_records.append(cue_lines)
+
+    return cue_records
+
+
+def _build_srt_output_lines(cue_records):
+    """Serialize cue records to SubRip lines with trailing blank line."""
+
+    output_lines = []
+
+    for cue_index, cue_lines in enumerate(cue_records, start=1):
+        output_lines.append(str(cue_index))
+        output_lines.append(cue_lines[1])
+        output_lines.extend(cue_lines[2:])
+        output_lines.append("")
+
+    return output_lines
+
+
+def repair_srt_timestamp_discontinuities(
+        input_srt_filepath,
+        output_srt_filepath,
+        max_continuous_gap_seconds=_MAX_SRT_CONTINUOUS_GAP_SECONDS):
+    """Collapse large forward PTS gaps within one VobSub OCR segment."""
+
+    with open(input_srt_filepath, encoding="utf-8") as handle:
+        input_lines = handle.read().splitlines()
+
+    cue_records = _parse_srt_cue_records(input_lines)
+    time_shift_seconds = 0.0
+    previous_raw_end_seconds = None
+    repaired_cue_records = []
+
+    for cue_lines in cue_records:
+        timing_line = cue_lines[1]
+        start_seconds, end_seconds = _parse_srt_timing_line_to_seconds(timing_line)
+
+        if previous_raw_end_seconds is not None:
+            gap_seconds = start_seconds - previous_raw_end_seconds
+            if gap_seconds > max_continuous_gap_seconds:
+                time_shift_seconds = time_shift_seconds + gap_seconds
+
+        repaired_start_seconds = start_seconds - time_shift_seconds
+        repaired_end_seconds = end_seconds - time_shift_seconds
+        repaired_timing_line = _format_srt_timing_line(
+            repaired_start_seconds,
+            repaired_end_seconds)
+        repaired_cue_lines = [cue_lines[0], repaired_timing_line]
+        repaired_cue_lines.extend(cue_lines[2:])
+        repaired_cue_records.append(repaired_cue_lines)
+        previous_raw_end_seconds = end_seconds
+
+    output_lines = _build_srt_output_lines(repaired_cue_records)
+
+    with open(output_srt_filepath, "w", encoding="utf-8") as handle:
+        if len(output_lines) > 0:
+            handle.write("\n".join(output_lines))
+            handle.write("\n")
+
+
 def shift_srt_file_timestamps(input_srt_filepath, offset_seconds, output_srt_filepath):
     """Write input SRT cues shifted forward by offset_seconds."""
 
@@ -97,38 +175,55 @@ def shift_srt_file_timestamps(input_srt_filepath, offset_seconds, output_srt_fil
             handle.write("\n")
 
 
-def merge_srt_files(input_srt_filepaths, output_srt_filepath):
-    """Concatenate SRT files in order with renumbered cue indices."""
+def _load_cue_body_records(input_srt_filepath):
+    """Return cue body records (start_seconds, end_seconds, body lines) from one SRT."""
 
-    output_lines = []
-    cue_index = 1
+    cue_body_records = []
+    cue_lines = []
+
+    with open(input_srt_filepath, encoding="utf-8") as handle:
+        input_lines = handle.read().splitlines()
+
+    for line in input_lines:
+        if line.strip() == "":
+            if len(cue_lines) > 0:
+                start_seconds, end_seconds = _parse_srt_timing_line_to_seconds(cue_lines[0])
+                cue_body_records.append(
+                    (start_seconds, end_seconds, cue_lines))
+                cue_lines = []
+            continue
+
+        if len(cue_lines) == 0 and line.isdigit():
+            continue
+
+        cue_lines.append(line)
+
+    if len(cue_lines) > 0:
+        start_seconds, end_seconds = _parse_srt_timing_line_to_seconds(cue_lines[0])
+        cue_body_records.append(
+            (start_seconds, end_seconds, cue_lines))
+
+    return cue_body_records
+
+
+def merge_srt_files(input_srt_filepaths, output_srt_filepath):
+    """Merge SRT files with cues sorted by start time and renumbered indices."""
+
+    merged_cue_body_records = []
 
     for input_srt_filepath in input_srt_filepaths:
-        cue_lines = []
+        merged_cue_body_records.extend(_load_cue_body_records(input_srt_filepath))
 
-        with open(input_srt_filepath, encoding="utf-8") as handle:
-            input_lines = handle.read().splitlines()
+    merged_cue_body_records.sort(
+        key=lambda cue_body_record: cue_body_record[0])
 
-        for line in input_lines:
-            if line.strip() == "":
-                if len(cue_lines) > 0:
-                    output_lines.append(str(cue_index))
-                    output_lines.extend(cue_lines)
-                    output_lines.append("")
-                    cue_index = cue_index + 1
-                    cue_lines = []
-                continue
+    output_lines = []
 
-            if len(cue_lines) == 0 and line.isdigit():
-                continue
-
-            cue_lines.append(line)
-
-        if len(cue_lines) > 0:
-            output_lines.append(str(cue_index))
-            output_lines.extend(cue_lines)
-            output_lines.append("")
-            cue_index = cue_index + 1
+    for cue_index, cue_body_record in enumerate(merged_cue_body_records, start=1):
+        cue_lines = cue_body_record[2]
+        output_lines.append(str(cue_index))
+        output_lines.extend(cue_lines)
+        output_lines.append("")
 
     with open(output_srt_filepath, "w", encoding="utf-8") as handle:
         if len(output_lines) > 0:

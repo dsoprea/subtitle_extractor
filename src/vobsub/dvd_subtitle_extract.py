@@ -163,6 +163,9 @@ def extract_dvd_subtitle_to_srt(
                 "{extract_prefix}.idx".format(extract_prefix=extract_prefix),
                 segment_srt_filepath,
                 tesseract_language)
+            vobsub.srt_timing.repair_srt_timestamp_discontinuities(
+                segment_srt_filepath,
+                segment_srt_filepath)
             vobsub.srt_timing.shift_srt_file_timestamps(
                 segment_srt_filepath,
                 playback_offset_seconds,
