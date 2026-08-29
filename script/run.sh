@@ -4,6 +4,7 @@
 # absolute paths inside the container. Builds the image on demand when missing.
 # Usage:
 #   run.sh titles DISC_ROOT
+#   run.sh list_titles DISC_ROOT
 #   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
 #   run.sh extract DISC_ROOT TITLE_NUMBER OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [extract flags...]
 
@@ -17,6 +18,7 @@ usage_help() {
   cat <<'USAGE'
 Usage:
   run.sh titles DISC_ROOT
+  run.sh list_titles DISC_ROOT
   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
   run.sh extract DISC_ROOT TITLE_NUMBER OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [flags...]
 
@@ -72,7 +74,7 @@ while [[ $# -gt 0 ]]; do
       usage_help
       exit 0
       ;;
-    titles | list_subtitles | extract)
+    titles | list_titles | list_subtitles | extract)
       break
       ;;
     *)
@@ -103,6 +105,21 @@ case "$SUBCOMMAND" in
       -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
       "$IMAGE_TAG" \
       titles "$DISC_ROOT" \
+      "$@"
+    ;;
+
+  list_titles)
+    if [[ $# -lt 1 ]]; then
+      die "usage: run.sh list_titles DISC_ROOT"
+    fi
+
+    DISC_ROOT="$(resolve_absolute_path "$1")"
+    shift
+
+    run_docker \
+      -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
+      "$IMAGE_TAG" \
+      list_titles "$DISC_ROOT" \
       "$@"
     ;;
 
@@ -148,6 +165,6 @@ case "$SUBCOMMAND" in
     ;;
 
   *)
-    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list_subtitles, or extract)"
+    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list_titles, list_subtitles, or extract)"
     ;;
 esac

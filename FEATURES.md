@@ -6,12 +6,14 @@
 
 - **`./script/build.sh [image_tag]`** — export `requirements.docker.txt`, then `docker build` (default tag `vob_subtitle_extractor:latest`). Bundles `ffmpeg`, `lsdvd`, MKVToolNix, Tesseract, `subtile-ocr`, `pgsocr`, and the package.
 - **`./script/run.sh titles DISC_ROOT`** — build the image on demand if needed, then run `titles` with the disc bind-mounted read-only at the same absolute path.
+- **`./script/run.sh list_titles DISC_ROOT`** — build the image on demand if needed, then run `list_titles` with the disc bind-mounted read-only at the same absolute path.
 - **`./script/run.sh list_subtitles DISC_ROOT TITLE_NUMBER`** — build the image on demand if needed, then run `list_subtitles` with the disc bind-mounted read-only at the same absolute path. Rebuild with `./script/build.sh` after code changes.
 - **`./script/run.sh extract DISC_ROOT TITLE_NUMBER OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX`** — build on demand if needed, then run `extract` with disc (ro) and output directory (rw) bind-mounted at the same absolute paths. Extract flags pass through after `TRACK_INDEX`.
 
 ## CLI
 
 - **`vob_subtitle_extractor titles DISC_ROOT`** — list DVD titles (`title_number`, length, subpicture count, `largest` flag for the longest title) via `lsdvd`; use the number with `list_subtitles` / `extract`.
+- **`vob_subtitle_extractor list_titles DISC_ROOT`** — list DVD titles with `title_number`, `duration`, `chapters`, `resolution` (e.g. `720x480`), `definition` (`NTSC` / `PAL`), and `main_feature` (`yes` on the longest title per lsdvd); use the number with `list_subtitles` / `extract`.
 - **`vob_subtitle_extractor list_subtitles DISC_ROOT TITLE_NUMBER`** — enumerate subtitle tracks for one DVD title or Blu-ray playlist; prints a table with subtitle-only `track_index` (0-based), language, `kind` (`text` or `bitmap`), `largest` (`yes` once per language for the preferred track — DVD Large over Normal/Undefined, else default flag, else lowest `track_index`), codec, name, forced, and default flags. For DVD folder rips, the selected title number is written to stderr before the table.
 - **`vob_subtitle_extractor extract DISC_ROOT TITLE_NUMBER OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX`** — extract one track to `{OUTPUT_DIRECTORY_PATH}/{LANGUAGE}_{TRACK_INDEX}.srt`. `TITLE_NUMBER`, `LANGUAGE`, and `TRACK_INDEX` are required; `TRACK_INDEX` matches `list_subtitles` for the same `TITLE_NUMBER`, not the global mkvmerge stream id.
 
@@ -26,7 +28,7 @@ Not accepted: pre-muxed `.mkv` as primary input.
 ## Extraction pipeline
 
 1. Discover subtitle tracks:
-   - **DVD folder** (`VIDEO_TS/`) — `lsdvd -x` on the selected DVD title (use `titles` to pick `TITLE_NUMBER`)
+   - **DVD folder** (`VIDEO_TS/`) — `lsdvd -x` on the selected DVD title (use `list_titles` or `titles` to pick `TITLE_NUMBER`)
    - **DVD ISO** — `mkvmerge --identify` with `--title`
    - **Blu-ray folder / ISO** — `mkvmerge --identify` with `--playlist`
 2. Subtitle-only temp MKV for the selected track:

@@ -21,7 +21,7 @@ def build_argument_parser():
     parser.add_argument(
         "title_number",
         type=int,
-        help="DVD title number or Blu-ray playlist index (see titles)")
+        help="DVD title number or Blu-ray playlist index (see list_titles)")
 
     return parser
 

@@ -30,6 +30,20 @@ def _format_boolean_flag(value):
     return "no"
 
 
+def _format_resolution_label(dvd_title_record):
+    """Return WxH resolution label for one DVD title."""
+
+    return "{width}x{height}".format(
+        width=dvd_title_record.video_width,
+        height=dvd_title_record.video_height)
+
+
+def _format_definition_label(dvd_title_record):
+    """Return broadcast-format definition label (NTSC/PAL) for one DVD title."""
+
+    return dvd_title_record.video_format
+
+
 def write_dvd_title_table_to_stdout(dvd_title_records):
     """Print DVD title records as a tabulate table."""
 
@@ -50,6 +64,37 @@ def write_dvd_title_table_to_stdout(dvd_title_records):
             "length",
             "subpictures",
             "largest",
+        ],
+        tablefmt="simple")
+
+    sys.stdout.write(output_text)
+    sys.stdout.write("\n\n")
+
+
+def write_dvd_list_titles_table_to_stdout(dvd_title_records):
+    """Print DVD title records with duration, chapters, definition, and main feature."""
+
+    table_rows = []
+
+    for dvd_title_record in dvd_title_records:
+        table_rows.append([
+            dvd_title_record.title_number,
+            _format_length_label(dvd_title_record.length_seconds),
+            dvd_title_record.chapter_count,
+            _format_resolution_label(dvd_title_record),
+            _format_definition_label(dvd_title_record),
+            _format_boolean_flag(dvd_title_record.is_longest_track),
+        ])
+
+    output_text = tabulate.tabulate(
+        table_rows,
+        headers=[
+            "title_number",
+            "duration",
+            "chapters",
+            "resolution",
+            "definition",
+            "main_feature",
         ],
         tablefmt="simple")
 
