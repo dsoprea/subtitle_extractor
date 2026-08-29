@@ -21,6 +21,10 @@ _TITLE_SUMMARY_LINE_PATTERN = re.compile(
     r"Chapters:\s+(\d+).*Subpictures:\s+(\d+)")
 _LONGEST_TRACK_PATTERN = re.compile(
     r"^Longest track:\s+(\d+)")
+_VTS_VIDEO_LINE_PATTERN = re.compile(
+    r"^\s*VTS:\s+\d+,\s+TTN:\s+\d+,\s+FPS:\s+[\d.]+,\s+"
+    r"Format:\s+(\w+),\s+Aspect ratio:\s+[^,]+,\s+"
+    r"Width:\s+(\d+),\s+Height:\s+(\d+),")
 
 
 class DvdTitleRecord:
@@ -59,6 +63,24 @@ def run_lsdvd_disc(disc_root):
 
     command_arguments = [
         LSDVD_COMMAND,
+        disc_root,
+    ]
+
+    completed = vobsub.adapter.subprocess_run.run_command_checked(
+        command_arguments,
+        error_detail="lsdvd failed")
+
+    return completed.stdout
+
+
+def run_lsdvd_all_titles_extended(disc_root):
+    """Return stdout from lsdvd -x disc_root (all titles, human-readable)."""
+
+    ensure_lsdvd_available()
+
+    command_arguments = [
+        LSDVD_COMMAND,
+        "-x",
         disc_root,
     ]
 
@@ -141,37 +163,45 @@ def parse_longest_dvd_title_number(lsdvd_output):
 
 
 def parse_dvd_title_records(lsdvd_output):
-    """Parse lsdvd disc summary into DVD title records."""
+    """Parse lsdvd disc summary (and optional -x VTS lines) into DVD title records."""
 
     longest_dvd_title_number = parse_longest_dvd_title_number(lsdvd_output)
     dvd_title_records = []
 
     for line in lsdvd_output.splitlines():
-        match = _TITLE_SUMMARY_LINE_PATTERN.match(line.strip())
-        if match is None:
+        title_match = _TITLE_SUMMARY_LINE_PATTERN.match(line.strip())
+        if title_match is not None:
+            title_number = int(title_match.group(1))
+            hours = int(title_match.group(2))
+            minutes = int(title_match.group(3))
+            seconds = int(title_match.group(4))
+            centiseconds = int(title_match.group(5))
+            chapter_count = int(title_match.group(6))
+            subpicture_count = int(title_match.group(7))
+            length_seconds = (
+                hours * 3600
+                + minutes * 60
+                + seconds
+                + centiseconds / 100.0)
+            is_longest_track = title_number == longest_dvd_title_number
+
+            dvd_title_records.append(
+                DvdTitleRecord(
+                    title_number=title_number,
+                    length_seconds=length_seconds,
+                    chapter_count=chapter_count,
+                    subpicture_count=subpicture_count,
+                    is_longest_track=is_longest_track))
             continue
 
-        title_number = int(match.group(1))
-        hours = int(match.group(2))
-        minutes = int(match.group(3))
-        seconds = int(match.group(4))
-        centiseconds = int(match.group(5))
-        chapter_count = int(match.group(6))
-        subpicture_count = int(match.group(7))
-        length_seconds = (
-            hours * 3600
-            + minutes * 60
-            + seconds
-            + centiseconds / 100.0)
-        is_longest_track = title_number == longest_dvd_title_number
+        video_match = _VTS_VIDEO_LINE_PATTERN.match(line)
+        if video_match is None or len(dvd_title_records) == 0:
+            continue
 
-        dvd_title_records.append(
-            DvdTitleRecord(
-                title_number=title_number,
-                length_seconds=length_seconds,
-                chapter_count=chapter_count,
-                subpicture_count=subpicture_count,
-                is_longest_track=is_longest_track))
+        current_dvd_title_record = dvd_title_records[-1]
+        current_dvd_title_record.video_format = video_match.group(1)
+        current_dvd_title_record.video_width = int(video_match.group(2))
+        current_dvd_title_record.video_height = int(video_match.group(3))
 
     return dvd_title_records
 
@@ -202,11 +232,11 @@ def parse_dvd_title_records_from_lsdvd_json(lsdvd_json):
 
 
 def get_dvd_title_records(disc_root):
-    """Return DVD title records from lsdvd disc summary."""
+    """Return DVD title records from lsdvd -x disc output."""
 
-    lsdvd_json = run_lsdvd_disc_extended_json(disc_root)
+    lsdvd_output = run_lsdvd_all_titles_extended(disc_root)
 
-    return parse_dvd_title_records_from_lsdvd_json(lsdvd_json)
+    return parse_dvd_title_records(lsdvd_output)
 
 
 def parse_title_length_seconds(lsdvd_output):

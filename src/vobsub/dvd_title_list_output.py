@@ -100,3 +100,6 @@ def write_dvd_list_titles_table_to_stdout(dvd_title_records):
 
     sys.stdout.write(output_text)
     sys.stdout.write("\n\n")
+    sys.stdout.write(
+        "Main feature: The title with the longest duration\n")
+    sys.stdout.write("\n")

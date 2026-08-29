@@ -12,7 +12,9 @@ SAMPLE_LSDVD_OUTPUT = """\
 SAMPLE_LSDVD_DISC_OUTPUT = """\
 Disc Title: unknown
 Title: 01, Length: 02:07:46.600 Chapters: 13, Cells: 15, Audio streams: 04, Subpictures: 05
+\tVTS: 01, TTN: 01, FPS: 29.97, Format: NTSC, Aspect ratio: 16/9, Width: 720, Height: 480, DF: Letterbox
 Title: 02, Length: 00:00:00.500 Chapters: 01, Cells: 01, Audio streams: 04, Subpictures: 05
+\tVTS: 01, TTN: 02, FPS: 29.97, Format: NTSC, Aspect ratio: 16/9, Width: 720, Height: 480, DF: Letterbox
 Title: 04, Length: 00:10:38.033 Chapters: 02, Cells: 02, Audio streams: 01, Subpictures: 05
 Longest track: 01
 """
@@ -61,6 +63,9 @@ def test_parse_dvd_title_records():
     assert dvd_title_records[0].title_number == 1
     assert dvd_title_records[0].subpicture_count == 5
     assert dvd_title_records[0].chapter_count == 13
+    assert dvd_title_records[0].video_width == 720
+    assert dvd_title_records[0].video_height == 480
+    assert dvd_title_records[0].video_format == "NTSC"
     assert dvd_title_records[0].is_longest_track is True
     assert dvd_title_records[1].title_number == 2
     assert dvd_title_records[1].is_longest_track is False

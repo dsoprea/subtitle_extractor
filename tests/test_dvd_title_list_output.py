@@ -43,3 +43,4 @@ def test_write_dvd_list_titles_table_includes_duration_chapters_definition_and_m
     assert "720x480" in captured.out
     assert "NTSC" in captured.out
     assert "yes" in captured.out
+    assert "Main feature: The title with the longest duration" in captured.out

@@ -22,7 +22,9 @@ def run_command_checked(command_arguments, *, error_detail):
     completed = subprocess.run(
         command_arguments,
         capture_output=True,
-        text=True)
+        text=True,
+        encoding="utf-8",
+        errors="replace")
 
     if completed.returncode != 0:
         stderr_text = completed.stderr.strip()
