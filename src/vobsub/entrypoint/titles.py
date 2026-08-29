@@ -32,17 +32,17 @@ def main(argv=None):
     else:
         arguments = parser.parse_args(argv)
 
-    disc_input = vobsub.disc_input.classify_disc_root(arguments.disc_root)
+    disc_kind = vobsub.disc_input.detect_disc_kind(arguments.disc_root)
 
-    if disc_input.disc_kind not in (
+    if disc_kind not in (
             vobsub.config.disc_input.DISC_KIND_DVD_FOLDER,
             vobsub.config.disc_input.DISC_KIND_DVD_ISO):
         raise ValueError(
             "titles requires a DVD folder or ISO, not {disc_kind}".format(
-                disc_kind=disc_input.disc_kind))
+                disc_kind=disc_kind))
 
     dvd_title_records = vobsub.dvd_subtitle_lsdvd.get_dvd_title_records(
-        disc_input.disc_root)
+        arguments.disc_root)
     vobsub.dvd_title_list_output.write_dvd_title_table_to_stdout(
         dvd_title_records)
 

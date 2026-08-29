@@ -89,12 +89,12 @@ def _load_identify_json_with_bluray_iso_fallback(disc_input):
     return identify_json, bluray_disc_input
 
 
-def load_subtitle_stream_records(disc_root, title_number=None):
+def load_subtitle_stream_records(disc_root, title_number):
     """Classify disc_root and return subtitle stream records."""
 
     disc_input = vobsub.disc_input.classify_disc_root(
         disc_root,
-        title_number=title_number)
+        title_number)
 
     if disc_input.disc_kind == vobsub.config.disc_input.DISC_KIND_DVD_FOLDER:
         subtitle_stream_records = (
@@ -299,21 +299,21 @@ def _build_bluray_extract_progress_step_count():
 
 def extract_subtitle_track(
         disc_root,
+        title_number,
         output_directory_path,
         language,
         track_index,
         *,
         keep_intermediate=False,
         ifo_filepath=None,
-        tesseract_language=None,
-        title_number=None):
+        tesseract_language=None):
     """Extract one subtitle track to SRT under output_directory_path."""
 
     os.makedirs(output_directory_path, exist_ok=True)
 
     subtitle_stream_records, disc_input = load_subtitle_stream_records(
         disc_root,
-        title_number=title_number)
+        title_number)
 
     if track_index < 0 or track_index >= len(subtitle_stream_records):
         raise ValueError(

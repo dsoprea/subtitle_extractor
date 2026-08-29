@@ -8,10 +8,10 @@ import vobsub.subtitle_list_output
 
 
 def build_argument_parser():
-    """Build argparse for vob_subtitle_extractor list."""
+    """Build argparse for vob_subtitle_extractor list_subtitles."""
 
     parser = argparse.ArgumentParser(
-        prog="{prog_name} list".format(
+        prog="{prog_name} list_subtitles".format(
             prog_name=vobsub.config.entrypoint.vob_subtitle_extractor.PROG_NAME),
         description="List subtitle tracks on a DVD/Blu-ray rip or ISO")
 
@@ -19,7 +19,7 @@ def build_argument_parser():
         "disc_root",
         help="DVD/Blu-ray rip directory or disc image filepath")
     parser.add_argument(
-        "--title-number",
+        "title_number",
         type=int,
         help="DVD title number or Blu-ray playlist index (see titles)")
 
@@ -48,7 +48,7 @@ def main(argv=None):
 
     subtitle_stream_records, disc_input = vobsub.extract_subtitle.load_subtitle_stream_records(
         arguments.disc_root,
-        title_number=arguments.title_number)
+        arguments.title_number)
 
     _write_selected_dvd_title_to_stderr(disc_input)
     vobsub.subtitle_list_output.write_subtitle_stream_table_to_stdout(

@@ -11,6 +11,7 @@ def test_extract_main_calls_orchestrator(mock_extract_subtitle_track):
 
     exit_code = vobsub.entrypoint.extract.main([
         "/path/to/disc",
+        "1",
         "/tmp/out",
         "en",
         "0",
@@ -21,10 +22,10 @@ def test_extract_main_calls_orchestrator(mock_extract_subtitle_track):
     assert exit_code == 0
     mock_extract_subtitle_track.assert_called_once_with(
         "/path/to/disc",
+        1,
         "/tmp/out",
         "en",
         0,
         keep_intermediate=False,
         ifo_filepath=None,
-        tesseract_language="eng",
-        title_number=None)
+        tesseract_language="eng")

@@ -4,8 +4,8 @@
 # absolute paths inside the container. Builds the image on demand when missing.
 # Usage:
 #   run.sh titles DISC_ROOT
-#   run.sh list DISC_ROOT [--title-number N]
-#   run.sh extract DISC_ROOT OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [extract flags...]
+#   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
+#   run.sh extract DISC_ROOT TITLE_NUMBER OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [extract flags...]
 
 set -euo pipefail
 
@@ -17,8 +17,8 @@ usage_help() {
   cat <<'USAGE'
 Usage:
   run.sh titles DISC_ROOT
-  run.sh list DISC_ROOT [--title-number N]
-  run.sh extract DISC_ROOT OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [flags...]
+  run.sh list_subtitles DISC_ROOT TITLE_NUMBER
+  run.sh extract DISC_ROOT TITLE_NUMBER OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [flags...]
 
 Bind-mount disc_root (read-only) and output_directory_path (read-write) using the
 same absolute host paths inside the container. Builds the Docker image on demand
@@ -72,7 +72,7 @@ while [[ $# -gt 0 ]]; do
       usage_help
       exit 0
       ;;
-    titles | list | extract)
+    titles | list_subtitles | extract)
       break
       ;;
     *)
@@ -106,31 +106,33 @@ case "$SUBCOMMAND" in
       "$@"
     ;;
 
-  list)
-    if [[ $# -lt 1 ]]; then
-      die "usage: run.sh list DISC_ROOT [--title-number N]"
+  list_subtitles)
+    if [[ $# -lt 2 ]]; then
+      die "usage: run.sh list_subtitles DISC_ROOT TITLE_NUMBER"
     fi
 
     DISC_ROOT="$(resolve_absolute_path "$1")"
-    shift
+    TITLE_NUMBER="$2"
+    shift 2
 
     run_docker \
       -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
       "$IMAGE_TAG" \
-      list "$DISC_ROOT" \
+      list_subtitles "$DISC_ROOT" "$TITLE_NUMBER" \
       "$@"
     ;;
 
   extract)
-    if [[ $# -lt 4 ]]; then
-      die "usage: run.sh extract DISC_ROOT OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [flags...]"
+    if [[ $# -lt 5 ]]; then
+      die "usage: run.sh extract DISC_ROOT TITLE_NUMBER OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [flags...]"
     fi
 
     DISC_ROOT="$(resolve_absolute_path "$1")"
-    OUTPUT_DIRECTORY_PATH="$2"
-    LANGUAGE="$3"
-    TRACK_INDEX="$4"
-    shift 4
+    TITLE_NUMBER="$2"
+    OUTPUT_DIRECTORY_PATH="$3"
+    LANGUAGE="$4"
+    TRACK_INDEX="$5"
+    shift 5
 
     if [[ ! -d "$OUTPUT_DIRECTORY_PATH" ]]; then
       mkdir -p "$OUTPUT_DIRECTORY_PATH"
@@ -141,11 +143,11 @@ case "$SUBCOMMAND" in
       -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
       -v "${OUTPUT_DIRECTORY_PATH}:${OUTPUT_DIRECTORY_PATH}:rw" \
       "$IMAGE_TAG" \
-      extract "$DISC_ROOT" "$OUTPUT_DIRECTORY_PATH" "$LANGUAGE" "$TRACK_INDEX" \
+      extract "$DISC_ROOT" "$TITLE_NUMBER" "$OUTPUT_DIRECTORY_PATH" "$LANGUAGE" "$TRACK_INDEX" \
       "$@"
     ;;
 
   *)
-    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list, or extract)"
+    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list_subtitles, or extract)"
     ;;
 esac

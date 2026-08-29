@@ -82,15 +82,13 @@ def _validate_dvd_title_number_exists(disc_root, title_number):
                 video_ts_path=video_ts_path))
 
 
-def resolve_dvd_title_number(disc_root, title_number=None):
-    """Return DVD title number, validating an explicit selection when given."""
+def resolve_dvd_title_number(disc_root, title_number, disc_kind):
+    """Return DVD title number, validating the title exists on folder rips."""
 
-    if title_number is not None:
+    if disc_kind == vobsub.config.disc_input.DISC_KIND_DVD_FOLDER:
         _validate_dvd_title_number_exists(disc_root, title_number)
 
-        return title_number
-
-    return discover_main_dvd_title_number(disc_root)
+    return title_number
 
 
 def _discover_dvd_title_vob_filepaths(disc_root, title_number):
@@ -124,10 +122,13 @@ def _discover_dvd_title_vob_filepaths(disc_root, title_number):
     return title_vob_filepaths
 
 
-def _build_dvd_folder_disc_input(disc_root, title_number=None):
+def _build_dvd_folder_disc_input(disc_root, title_number):
     """Return DiscInput for a DVD folder rip using title VOB filepaths."""
 
-    resolved_title_number = resolve_dvd_title_number(disc_root, title_number)
+    resolved_title_number = resolve_dvd_title_number(
+        disc_root,
+        title_number,
+        vobsub.config.disc_input.DISC_KIND_DVD_FOLDER)
     title_vob_filepaths = _discover_dvd_title_vob_filepaths(
         disc_root,
         resolved_title_number)
@@ -140,14 +141,14 @@ def _build_dvd_folder_disc_input(disc_root, title_number=None):
         title_number=resolved_title_number)
 
 
-def _classify_directory_disc_root(disc_root, title_number=None):
+def _classify_directory_disc_root(disc_root, title_number):
     """Classify a directory disc root as DVD or Blu-ray folder."""
 
     if _directory_contains_child(
             disc_root,
             vobsub.config.disc_input.VIDEO_TS_DIRECTORY_NAME):
 
-        return _build_dvd_folder_disc_input(disc_root, title_number=title_number)
+        return _build_dvd_folder_disc_input(disc_root, title_number)
 
     if _directory_contains_child(
             disc_root,
@@ -171,7 +172,7 @@ def _classify_directory_disc_root(disc_root, title_number=None):
             disc_root=disc_root))
 
 
-def _classify_file_disc_root(disc_root, title_number=None):
+def _classify_file_disc_root(disc_root, title_number):
     """Classify a file disc root as DVD or Blu-ray ISO."""
 
     _, extension = os.path.splitext(disc_root)
@@ -195,23 +196,68 @@ def _classify_file_disc_root(disc_root, title_number=None):
         title_number=title_number)
 
 
-def classify_disc_root(disc_root, title_number=None):
-    """Validate disc_root and return DiscInput with mkvmerge source."""
+def detect_disc_kind(disc_root):
+    """Return disc kind for disc_root without selecting a title."""
 
     normalized_disc_root = _normalize_disc_root(disc_root)
 
     if os.path.isfile(normalized_disc_root):
-        return _classify_file_disc_root(normalized_disc_root, title_number=title_number)
+        _, extension = os.path.splitext(normalized_disc_root)
+        extension = extension.lower()
+
+        if extension == vobsub.config.disc_input.MKV_EXTENSION:
+            raise ValueError(
+                "MKV is not accepted as disc input: {disc_root}".format(
+                    disc_root=normalized_disc_root))
+
+        if not _extension_is_iso(extension):
+            raise ValueError(
+                "disc image must use one of {extensions}: {disc_root}".format(
+                    extensions=", ".join(vobsub.config.disc_input.ISO_EXTENSIONS),
+                    disc_root=normalized_disc_root))
+
+        return vobsub.config.disc_input.DISC_KIND_DVD_ISO
 
     if os.path.isdir(normalized_disc_root):
-        return _classify_directory_disc_root(normalized_disc_root, title_number=title_number)
+        if _directory_contains_child(
+                normalized_disc_root,
+                vobsub.config.disc_input.VIDEO_TS_DIRECTORY_NAME):
+            return vobsub.config.disc_input.DISC_KIND_DVD_FOLDER
+
+        if _directory_contains_child(
+                normalized_disc_root,
+                vobsub.config.disc_input.BDMV_DIRECTORY_NAME):
+            return vobsub.config.disc_input.DISC_KIND_BLURAY_FOLDER
+
+        raise ValueError(
+            "disc root is not a DVD or Blu-ray rip: missing {video_ts} and {bdmv} "
+            "under {disc_root}".format(
+                video_ts=vobsub.config.disc_input.VIDEO_TS_DIRECTORY_NAME,
+                bdmv=vobsub.config.disc_input.BDMV_DIRECTORY_NAME,
+                disc_root=normalized_disc_root))
 
     raise ValueError(
         "disc root does not exist: {disc_root}".format(
             disc_root=normalized_disc_root))
 
 
-def build_bluray_iso_disc_input(disc_root, title_number=None):
+def classify_disc_root(disc_root, title_number):
+    """Validate disc_root and return DiscInput with mkvmerge source."""
+
+    normalized_disc_root = _normalize_disc_root(disc_root)
+
+    if os.path.isfile(normalized_disc_root):
+        return _classify_file_disc_root(normalized_disc_root, title_number)
+
+    if os.path.isdir(normalized_disc_root):
+        return _classify_directory_disc_root(normalized_disc_root, title_number)
+
+    raise ValueError(
+        "disc root does not exist: {disc_root}".format(
+            disc_root=normalized_disc_root))
+
+
+def build_bluray_iso_disc_input(disc_root, title_number):
     """Return DiscInput for a Blu-ray ISO using bluray: mkvmerge source."""
 
     normalized_disc_root = _normalize_disc_root(disc_root)
@@ -228,9 +274,6 @@ def build_bluray_iso_disc_input(disc_root, title_number=None):
 
 def build_mkvmerge_title_selection_arguments(disc_input):
     """Return mkvmerge title/playlist arguments for disc_input.title_number."""
-
-    if disc_input.title_number is None:
-        return []
 
     if disc_input.disc_kind in (
             vobsub.config.disc_input.DISC_KIND_DVD_ISO,

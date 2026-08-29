@@ -17,6 +17,10 @@ def build_argument_parser():
         "disc_root",
         help="DVD/Blu-ray rip directory or disc image filepath")
     parser.add_argument(
+        "title_number",
+        type=int,
+        help="DVD title number or Blu-ray playlist index (see titles)")
+    parser.add_argument(
         "output_directory_path",
         help="Directory for the output SRT file")
     parser.add_argument(
@@ -25,7 +29,7 @@ def build_argument_parser():
     parser.add_argument(
         "track_index",
         type=int,
-        help="Subtitle-only track index from list (0-based)")
+        help="Subtitle-only track index from list_subtitles (0-based)")
 
     parser.add_argument(
         "--keep-intermediate",
@@ -37,10 +41,6 @@ def build_argument_parser():
     parser.add_argument(
         "--tesseract-lang",
         help="Tesseract language code for subtile-ocr (default: derived from language)")
-    parser.add_argument(
-        "--title-number",
-        type=int,
-        help="DVD title number or Blu-ray playlist index (see titles)")
 
     return parser
 
@@ -56,13 +56,13 @@ def main(argv=None):
 
     output_srt_filepath = vobsub.extract_subtitle.extract_subtitle_track(
         arguments.disc_root,
+        arguments.title_number,
         arguments.output_directory_path,
         arguments.language,
         arguments.track_index,
         keep_intermediate=arguments.keep_intermediate,
         ifo_filepath=arguments.ifo_filepath,
-        tesseract_language=arguments.tesseract_lang,
-        title_number=arguments.title_number)
+        tesseract_language=arguments.tesseract_lang)
 
     sys.stdout.write(
         "{output_srt_filepath}\n".format(

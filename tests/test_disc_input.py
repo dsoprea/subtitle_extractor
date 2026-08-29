@@ -19,9 +19,10 @@ def test_classify_dvd_folder(tmp_path):
     with open(second_vob_filepath, "wb") as handle:
         handle.write(b"")
 
-    disc_input = vobsub.disc_input.classify_disc_root(disc_root)
+    disc_input = vobsub.disc_input.classify_disc_root(disc_root, 1)
 
     assert disc_input.disc_kind == vobsub.config.disc_input.DISC_KIND_DVD_FOLDER
+    assert disc_input.title_number == 1
     assert disc_input.mkvmerge_source == first_vob_filepath
     assert disc_input.mkvmerge_append_sources == [second_vob_filepath]
 
@@ -33,7 +34,7 @@ def test_classify_bluray_folder(tmp_path):
     bdmv_path = os.path.join(disc_root, "BDMV")
     os.makedirs(bdmv_path)
 
-    disc_input = vobsub.disc_input.classify_disc_root(disc_root)
+    disc_input = vobsub.disc_input.classify_disc_root(disc_root, 1)
 
     assert disc_input.disc_kind == vobsub.config.disc_input.DISC_KIND_BLURAY_FOLDER
     assert disc_input.mkvmerge_source == "bluray:{disc_root}".format(
@@ -47,7 +48,7 @@ def test_classify_dvd_iso(tmp_path):
     with open(iso_filepath, "wb") as handle:
         handle.write(b"")
 
-    disc_input = vobsub.disc_input.classify_disc_root(iso_filepath)
+    disc_input = vobsub.disc_input.classify_disc_root(iso_filepath, 1)
 
     assert disc_input.disc_kind == vobsub.config.disc_input.DISC_KIND_DVD_ISO
     assert disc_input.mkvmerge_source == iso_filepath
@@ -61,7 +62,7 @@ def test_reject_mkv_file(tmp_path):
         handle.write(b"")
 
     with pytest.raises(ValueError, match="MKV is not accepted"):
-        vobsub.disc_input.classify_disc_root(mkv_filepath)
+        vobsub.disc_input.classify_disc_root(mkv_filepath, 1)
 
 
 def test_reject_plain_directory(tmp_path):
@@ -71,7 +72,7 @@ def test_reject_plain_directory(tmp_path):
     os.makedirs(disc_root)
 
     with pytest.raises(ValueError, match="not a DVD or Blu-ray rip"):
-        vobsub.disc_input.classify_disc_root(disc_root)
+        vobsub.disc_input.classify_disc_root(disc_root, 1)
 
 
 def test_classify_dvd_folder_with_title_number(tmp_path):
@@ -87,7 +88,7 @@ def test_classify_dvd_folder_with_title_number(tmp_path):
     with open(title_four_vob_filepath, "wb") as handle:
         handle.write(b"")
 
-    disc_input = vobsub.disc_input.classify_disc_root(disc_root, title_number=4)
+    disc_input = vobsub.disc_input.classify_disc_root(disc_root, 4)
 
     assert disc_input.title_number == 4
     assert disc_input.mkvmerge_source == title_four_vob_filepath
@@ -105,7 +106,10 @@ def test_resolve_dvd_title_number_rejects_missing_title(tmp_path):
         handle.write(b"")
 
     with pytest.raises(ValueError, match="title 9 does not exist"):
-        vobsub.disc_input.resolve_dvd_title_number(disc_root, title_number=9)
+        vobsub.disc_input.resolve_dvd_title_number(
+            disc_root,
+            9,
+            vobsub.config.disc_input.DISC_KIND_DVD_FOLDER)
 
 
 def test_discover_dvd_ifo_filepath_for_selected_title(tmp_path):
@@ -124,7 +128,7 @@ def test_discover_dvd_ifo_filepath_for_selected_title(tmp_path):
     with open(title_four_vob_filepath, "wb") as handle:
         handle.write(b"")
 
-    disc_input = vobsub.disc_input.classify_disc_root(disc_root, title_number=4)
+    disc_input = vobsub.disc_input.classify_disc_root(disc_root, 4)
     discovered_ifo_filepath = vobsub.disc_input.discover_dvd_ifo_filepath(disc_input)
 
     assert discovered_ifo_filepath == title_four_ifo_filepath
@@ -143,7 +147,7 @@ def test_discover_dvd_ifo_filepath(tmp_path):
     with open(title_vob_filepath, "wb") as handle:
         handle.write(b"")
 
-    disc_input = vobsub.disc_input.classify_disc_root(disc_root)
+    disc_input = vobsub.disc_input.classify_disc_root(disc_root, 1)
     discovered_ifo_filepath = vobsub.disc_input.discover_dvd_ifo_filepath(disc_input)
 
     assert discovered_ifo_filepath == ifo_filepath

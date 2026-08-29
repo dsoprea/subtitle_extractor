@@ -3,7 +3,7 @@ import sys
 
 import vobsub.config.entrypoint.vob_subtitle_extractor
 import vobsub.entrypoint.extract
-import vobsub.entrypoint.list
+import vobsub.entrypoint.list_subtitles
 import vobsub.entrypoint.titles
 
 
@@ -13,8 +13,8 @@ def build_subcommand_mains_by_name():
     return {
         vobsub.config.entrypoint.vob_subtitle_extractor.TITLES_SUBCOMMAND: (
             vobsub.entrypoint.titles.main),
-        vobsub.config.entrypoint.vob_subtitle_extractor.LIST_SUBCOMMAND: (
-            vobsub.entrypoint.list.main),
+        vobsub.config.entrypoint.vob_subtitle_extractor.LIST_SUBTITLES_SUBCOMMAND: (
+            vobsub.entrypoint.list_subtitles.main),
         vobsub.config.entrypoint.vob_subtitle_extractor.EXTRACT_SUBCOMMAND: (
             vobsub.entrypoint.extract.main),
     }

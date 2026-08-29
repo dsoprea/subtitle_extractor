@@ -10,8 +10,9 @@ Pre-muxed `.mkv` files are **not** accepted as input.
 
 ```bash
 cd vob_subtitle_extractor
-./script/run.sh list /path/to/rip-or-disc.iso
-./script/run.sh extract /path/to/rip-or-disc.iso /tmp/subs en 0
+./script/run.sh titles /path/to/rip-or-disc.iso
+./script/run.sh list_subtitles /path/to/rip-or-disc.iso 1
+./script/run.sh extract /path/to/rip-or-disc.iso 1 /tmp/subs en 0
 ```
 
 To rebuild manually:
@@ -45,16 +46,17 @@ Install `pgsocr` separately when not using Docker. For DVD VobSub OCR, install T
 
 ## Usage
 
-List subtitle tracks (0-based `track_index` among subtitle streams only):
+List subtitle tracks (0-based `track_index` among subtitle streams only). Run `titles` first to choose `TITLE_NUMBER`:
 
 ```bash
-vob_subtitle_extractor list /path/to/rip-or-disc.iso
+vob_subtitle_extractor titles /path/to/rip-or-disc.iso
+vob_subtitle_extractor list_subtitles /path/to/rip-or-disc.iso 1
 ```
 
 Extract one track to `{OUTPUT_DIRECTORY_PATH}/{LANGUAGE}_{TRACK_INDEX}.srt`:
 
 ```bash
-vob_subtitle_extractor extract /path/to/rip-or-disc.iso /tmp/subs en 0
+vob_subtitle_extractor extract /path/to/rip-or-disc.iso 1 /tmp/subs en 0
 ```
 
 Optional flags on `extract`:
@@ -68,19 +70,20 @@ Optional flags on `extract`:
 DVD folder (contains `VIDEO_TS/`):
 
 ```bash
-./script/run.sh list /media/dvd/MyMovie
+./script/run.sh titles /media/dvd/MyMovie
+./script/run.sh list_subtitles /media/dvd/MyMovie 1
 ```
 
 Blu-ray folder (contains `BDMV/`):
 
 ```bash
-./script/run.sh list /media/bluray/MyMovie
+./script/run.sh list_subtitles /media/bluray/MyMovie 1
 ```
 
 Disc image:
 
 ```bash
-./script/run.sh list /media/MyMovie.iso
+./script/run.sh list_subtitles /media/MyMovie.iso 1
 ```
 
 Blu-ray ISO images are tried with `bluray:` when a plain ISO identify fails.
@@ -96,6 +99,7 @@ pytest
 With a real rip and tools installed (Docker or local):
 
 ```bash
-./script/run.sh list /path/to/VIDEO_TS_parent
-./script/run.sh extract /path/to/VIDEO_TS_parent /tmp/out en 0
+./script/run.sh titles /path/to/VIDEO_TS_parent
+./script/run.sh list_subtitles /path/to/VIDEO_TS_parent 1
+./script/run.sh extract /path/to/VIDEO_TS_parent 1 /tmp/out en 0
 ```

@@ -46,7 +46,8 @@ def _build_dvd_disc_input(disc_root):
         disc_root,
         vobsub.config.disc_input.DISC_KIND_DVD_FOLDER,
         os.path.join(disc_root, "VIDEO_TS", "VTS_01_1.VOB"),
-        mkvmerge_append_sources=[os.path.join(disc_root, "VIDEO_TS", "VTS_01_2.VOB")])
+        mkvmerge_append_sources=[os.path.join(disc_root, "VIDEO_TS", "VTS_01_2.VOB")],
+        title_number=1)
 
 
 def _build_utf8_subtitle_stream_record():
@@ -100,7 +101,8 @@ def test_extract_text_track_copies_srt(
     bluray_disc_input = vobsub.disc_input.DiscInput(
         disc_root,
         vobsub.config.disc_input.DISC_KIND_BLURAY_FOLDER,
-        "bluray:{disc_root}".format(disc_root=disc_root))
+        "bluray:{disc_root}".format(disc_root=disc_root),
+        title_number=1)
     mock_load_subtitle_stream_records.return_value = (
         [_build_utf8_subtitle_stream_record()],
         bluray_disc_input)
@@ -116,6 +118,7 @@ def test_extract_text_track_copies_srt(
 
     output_srt_filepath = vobsub.extract_subtitle.extract_subtitle_track(
         disc_root,
+        1,
         output_directory_path,
         "en",
         0)
@@ -127,7 +130,7 @@ def test_extract_text_track_copies_srt(
         os.path.join(output_directory_path, ".vobsub_temp_0.mkv"),
         5,
         mkvmerge_append_sources=[],
-        mkvmerge_title_selection_arguments=[])
+        mkvmerge_title_selection_arguments=["--playlist", "1"])
 
 
 @mock.patch("vobsub.dvd_subtitle_extract.extract_dvd_subtitle_to_srt")
@@ -163,6 +166,7 @@ def test_extract_vobsub_calls_subtile_ocr(
 
     output_srt_filepath = vobsub.extract_subtitle.extract_subtitle_track(
         disc_root,
+        1,
         output_directory_path,
         "en",
         0)
@@ -213,7 +217,8 @@ def test_extract_pgs_calls_pgsocr(
     mock_classify_disc_root.return_value = vobsub.disc_input.DiscInput(
         disc_root,
         "bluray_folder",
-        "bluray:{disc_root}".format(disc_root=disc_root))
+        "bluray:{disc_root}".format(disc_root=disc_root),
+        title_number=1)
     mock_run_identify_json.side_effect = [
         pgs_identify_json,
         TEMP_IDENTIFY_JSON,
@@ -239,6 +244,7 @@ def test_extract_pgs_calls_pgsocr(
 
     output_srt_filepath = vobsub.extract_subtitle.extract_subtitle_track(
         disc_root,
+        1,
         output_directory_path,
         "en",
         0)
@@ -264,6 +270,7 @@ def test_extract_rejects_language_mismatch(
     with pytest.raises(ValueError, match="language mismatch"):
         vobsub.extract_subtitle.extract_subtitle_track(
             disc_root,
+            1,
             output_directory_path,
             "fr",
             0)
@@ -286,6 +293,7 @@ def test_extract_rejects_track_index_out_of_range(
     with pytest.raises(ValueError, match="track_index out of range"):
         vobsub.extract_subtitle.extract_subtitle_track(
             disc_root,
+            1,
             output_directory_path,
             "en",
             3)
