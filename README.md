@@ -13,7 +13,7 @@ cd vob_subtitle_extractor
 ./script/run.sh titles /path/to/rip-or-disc.iso
 ./script/run.sh list_titles /path/to/rip-or-disc.iso
 ./script/run.sh list_subtitles /path/to/rip-or-disc.iso 1
-./script/run.sh extract /path/to/rip-or-disc.iso 1 /tmp/subs en 0
+./script/run.sh extract /path/to/rip-or-disc.iso 1 en 0 subs.srt
 ```
 
 To rebuild manually:
@@ -54,15 +54,15 @@ vob_subtitle_extractor list_titles /path/to/rip-or-disc.iso
 vob_subtitle_extractor list_subtitles /path/to/rip-or-disc.iso 1
 ```
 
-Extract one track to `{OUTPUT_DIRECTORY_PATH}/{LANGUAGE}_{TRACK_INDEX}.srt`:
+Extract one track to stdout (redirect to a file if needed):
 
 ```bash
-vob_subtitle_extractor extract /path/to/rip-or-disc.iso 1 /tmp/subs en 0
+vob_subtitle_extractor extract /path/to/rip-or-disc.iso 1 en 0 > subs.srt
 ```
 
 Optional flags on `extract`:
 
-- `--keep-intermediate` — retain temp MKV and mkvextract payloads
+- `--keep-intermediate` — retain temp work directory under the system temp path (path printed to stderr)
 - `--ifo-filepath` — DVD IFO for VobSub palette (default: auto-discover under `VIDEO_TS/`)
 - `--tesseract-lang` — Tesseract language code for `subtile-ocr`
 
@@ -102,5 +102,5 @@ With a real rip and tools installed (Docker or local):
 ```bash
 ./script/run.sh titles /path/to/VIDEO_TS_parent
 ./script/run.sh list_subtitles /path/to/VIDEO_TS_parent 1
-./script/run.sh extract /path/to/VIDEO_TS_parent 1 /tmp/out en 0
+./script/run.sh extract /path/to/VIDEO_TS_parent 1 en 0 subs.srt
 ```

@@ -6,7 +6,7 @@
 #   run.sh titles DISC_ROOT
 #   run.sh list_titles DISC_ROOT
 #   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
-#   run.sh extract DISC_ROOT TITLE_NUMBER OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [extract flags...]
+#   run.sh extract DISC_ROOT TITLE_NUMBER LANGUAGE TRACK_INDEX OUTPUT_SRT_FILEPATH [extract flags...]
 
 set -euo pipefail
 
@@ -21,10 +21,11 @@ Usage:
   run.sh titles DISC_ROOT
   run.sh list_titles DISC_ROOT
   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
-  run.sh extract DISC_ROOT TITLE_NUMBER OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [flags...]
+  run.sh extract DISC_ROOT TITLE_NUMBER LANGUAGE TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]
 
-Bind-mount disc_root (read-only) and output_directory_path (read-write) using the
-same absolute host paths inside the container. Builds the Docker image on demand
+Bind-mount disc_root (read-only) using the same absolute host path inside the
+container. Extract writes SubRip to stdout inside the container; run.sh redirects
+that stream to OUTPUT_SRT_FILEPATH. Builds the Docker image on demand
 when it is missing or when project source is newer than the local image.
 
 Force a rebuild anytime: ./script/build.sh
@@ -112,6 +113,20 @@ ensure_image_available() {
   fi
 }
 
+resolve_output_srt_filepath() {
+  local OUTPUT_SRT_FILEPATH="$1"
+  local OUTPUT_DIRECTORY_PATH
+
+  OUTPUT_DIRECTORY_PATH="$(dirname "$OUTPUT_SRT_FILEPATH")"
+  mkdir -p "$OUTPUT_DIRECTORY_PATH"
+
+  if [[ ! -d "$OUTPUT_DIRECTORY_PATH" ]]; then
+    die "output directory does not exist: ${OUTPUT_DIRECTORY_PATH}"
+  fi
+
+  readlink -f "$OUTPUT_DIRECTORY_PATH")/$(basename "$OUTPUT_SRT_FILEPATH")"
+}
+
 run_docker() {
   docker run --rm --pull never "$@"
 }
@@ -189,27 +204,24 @@ case "$SUBCOMMAND" in
 
   extract)
     if [[ $# -lt 5 ]]; then
-      die "usage: run.sh extract DISC_ROOT TITLE_NUMBER OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [flags...]"
+      die "usage: run.sh extract DISC_ROOT TITLE_NUMBER LANGUAGE TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]"
     fi
 
     DISC_ROOT="$(resolve_absolute_path "$1")"
     TITLE_NUMBER="$2"
-    OUTPUT_DIRECTORY_PATH="$3"
-    LANGUAGE="$4"
-    TRACK_INDEX="$5"
+    LANGUAGE="$3"
+    TRACK_INDEX="$4"
+    OUTPUT_SRT_FILEPATH="$(resolve_output_srt_filepath "$5")"
     shift 5
-
-    if [[ ! -d "$OUTPUT_DIRECTORY_PATH" ]]; then
-      mkdir -p "$OUTPUT_DIRECTORY_PATH"
-    fi
-    OUTPUT_DIRECTORY_PATH="$(resolve_absolute_path "$OUTPUT_DIRECTORY_PATH")"
 
     run_docker \
       -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
-      -v "${OUTPUT_DIRECTORY_PATH}:${OUTPUT_DIRECTORY_PATH}:rw" \
       "$IMAGE_TAG" \
-      extract "$DISC_ROOT" "$TITLE_NUMBER" "$OUTPUT_DIRECTORY_PATH" "$LANGUAGE" "$TRACK_INDEX" \
-      "$@"
+      extract "$DISC_ROOT" "$TITLE_NUMBER" "$LANGUAGE" "$TRACK_INDEX" \
+      "$@" \
+      > "$OUTPUT_SRT_FILEPATH"
+
+    echo "wrote ${OUTPUT_SRT_FILEPATH}" >&2
     ;;
 
   *)

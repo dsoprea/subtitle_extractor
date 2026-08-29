@@ -1,5 +1,7 @@
 import argparse
+import shutil
 import sys
+import tempfile
 
 import vobsub.config.entrypoint.vob_subtitle_extractor
 import vobsub.extract_subtitle
@@ -11,7 +13,7 @@ def build_argument_parser():
     parser = argparse.ArgumentParser(
         prog="{prog_name} extract".format(
             prog_name=vobsub.config.entrypoint.vob_subtitle_extractor.PROG_NAME),
-        description="Extract one subtitle track to SRT")
+        description="Extract one subtitle track to SRT on stdout")
 
     parser.add_argument(
         "disc_root",
@@ -20,9 +22,6 @@ def build_argument_parser():
         "title_number",
         type=int,
         help="DVD title number or Blu-ray playlist index (see list_titles)")
-    parser.add_argument(
-        "output_directory_path",
-        help="Directory for the output SRT file")
     parser.add_argument(
         "language",
         help="Language tag for the selected subtitle track")
@@ -46,7 +45,7 @@ def build_argument_parser():
 
 
 def main(argv=None):
-    """Extract one subtitle track to SRT."""
+    """Extract one subtitle track and write SRT to stdout."""
 
     parser = build_argument_parser()
     if argv is None:
@@ -54,19 +53,33 @@ def main(argv=None):
     else:
         arguments = parser.parse_args(argv)
 
-    output_srt_filepath = vobsub.extract_subtitle.extract_subtitle_track(
-        arguments.disc_root,
-        arguments.title_number,
-        arguments.output_directory_path,
-        arguments.language,
-        arguments.track_index,
-        keep_intermediate=arguments.keep_intermediate,
-        ifo_filepath=arguments.ifo_filepath,
-        tesseract_language=arguments.tesseract_lang)
+    work_directory_path = tempfile.mkdtemp(
+        prefix="vobsub_extract_",
+        dir=tempfile.gettempdir())
 
-    sys.stdout.write(
-        "{output_srt_filepath}\n".format(
-            output_srt_filepath=output_srt_filepath))
+    try:
+        output_srt_filepath = vobsub.extract_subtitle.extract_subtitle_track(
+            arguments.disc_root,
+            arguments.title_number,
+            work_directory_path,
+            arguments.language,
+            arguments.track_index,
+            keep_intermediate=arguments.keep_intermediate,
+            ifo_filepath=arguments.ifo_filepath,
+            tesseract_language=arguments.tesseract_lang)
+
+        with open(output_srt_filepath, encoding="utf-8") as handle:
+            sys.stdout.write(handle.read())
+
+        sys.stdout.flush()
+
+        if arguments.keep_intermediate:
+            sys.stderr.write(
+                "retained intermediate files under {work_directory_path}\n".format(
+                    work_directory_path=work_directory_path))
+    finally:
+        if not arguments.keep_intermediate:
+            shutil.rmtree(work_directory_path)
 
     return 0
 
