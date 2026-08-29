@@ -6,7 +6,7 @@
 
 - **`./script/build.sh [image_tag]`** — export `requirements.docker.txt`, then `docker build` (default tag `vob_subtitle_extractor:latest`). Bundles `ffmpeg`, `lsdvd`, MKVToolNix, Tesseract, `subtile-ocr`, `pgsocr`, and the package.
 - **`./script/run.sh list DISC_ROOT`** — build the image on demand if needed, then run `list` with the disc bind-mounted read-only at the same absolute path.
-- **`./script/run.sh extract DISC_ROOT OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX`** — build on demand if needed, then run `extract` with disc (ro) and output directory (rw) bind-mounted at the same absolute paths. Supports `--image` and extract flags after `TRACK_INDEX`.
+- **`./script/run.sh extract DISC_ROOT OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX`** — build on demand if needed, then run `extract` with disc (ro) and output directory (rw) bind-mounted at the same absolute paths. Extract flags pass through after `TRACK_INDEX`.
 
 ## CLI
 

@@ -20,13 +20,6 @@ To rebuild manually:
 ./script/build.sh
 ```
 
-Override the image tag:
-
-```bash
-./script/build.sh my-registry/vob_subtitle_extractor:dev
-./script/run.sh --image my-registry/vob_subtitle_extractor:dev list /path/to/disc
-```
-
 Extract flags (`--keep-intermediate`, `--ifo-filepath`, `--tesseract-lang`) pass through after `TRACK_INDEX`.
 
 On first PGS OCR, PaddleOCR may download language models inside the container.

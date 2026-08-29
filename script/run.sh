@@ -15,16 +15,13 @@ IMAGE_TAG="vob_subtitle_extractor:latest"
 usage_help() {
   cat <<'USAGE'
 Usage:
-  run.sh [--image IMAGE_TAG] list DISC_ROOT
-  run.sh [--image IMAGE_TAG] extract DISC_ROOT OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [flags...]
+  run.sh list DISC_ROOT
+  run.sh extract DISC_ROOT OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [flags...]
 
 Bind-mount disc_root (read-only) and output_directory_path (read-write) using the
 same absolute host paths inside the container. Builds the Docker image on demand
-when it is not already present locally.
+when it is not already present locally (vob_subtitle_extractor:latest).
 
-Default image: vob_subtitle_extractor:latest
-
-  --image IMAGE_TAG  Docker image to run (default: vob_subtitle_extractor:latest)
   -h, --help         Show this help
 USAGE
 }
@@ -70,13 +67,6 @@ while [[ $# -gt 0 ]]; do
     -h | --help)
       usage_help
       exit 0
-      ;;
-    --image)
-      if [[ $# -lt 2 ]]; then
-        die "--image requires a value"
-      fi
-      IMAGE_TAG="$2"
-      shift 2
       ;;
     list | extract)
       break
