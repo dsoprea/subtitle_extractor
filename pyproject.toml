@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vob_subtitle_extractor"
+version = "0.1.0"
+description = "Extract subtitle tracks from ripped DVD/Blu-ray folders or ISO images to SRT"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "tabulate>=0.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+vob_subtitle_extractor = "vobsub.entrypoint.vob_subtitle_extractor:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

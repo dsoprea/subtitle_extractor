@@ -1,0 +1,297 @@
+import os
+from unittest import mock
+
+import pytest
+
+import vobsub.config.disc_input
+import vobsub.config.subtitle_stream
+import vobsub.disc_input
+import vobsub.extract_subtitle
+import vobsub.subtitle_stream
+
+
+SAMPLE_IDENTIFY_JSON = {
+    "tracks": [
+        {
+            "id": 5,
+            "type": "subtitles",
+            "codec": "UTF-8",
+            "properties": {
+                "codec_id": "S_TEXT/UTF8",
+                "language": "en",
+            },
+        },
+    ],
+}
+
+TEMP_IDENTIFY_JSON = {
+    "tracks": [
+        {
+            "id": 0,
+            "type": "subtitles",
+            "codec": "UTF-8",
+            "properties": {
+                "codec_id": "S_TEXT/UTF8",
+                "language": "en",
+            },
+        },
+    ],
+}
+
+
+def _build_dvd_disc_input(disc_root):
+    """Return a DVD folder DiscInput for tests."""
+
+    return vobsub.disc_input.DiscInput(
+        disc_root,
+        vobsub.config.disc_input.DISC_KIND_DVD_FOLDER,
+        os.path.join(disc_root, "VIDEO_TS", "VTS_01_1.VOB"),
+        mkvmerge_append_sources=[os.path.join(disc_root, "VIDEO_TS", "VTS_01_2.VOB")])
+
+
+def _build_utf8_subtitle_stream_record():
+    """Return one UTF-8 subtitle stream record for tests."""
+
+    return vobsub.subtitle_stream.SubtitleStreamRecord(
+        track_index=0,
+        mkvmerge_track_id=5,
+        language="en",
+        codec="UTF-8",
+        codec_id="S_TEXT/UTF8",
+        codec_kind=vobsub.config.subtitle_stream.CODEC_KIND_TEXT_UTF8,
+        track_name="",
+        forced_track=False,
+        default_track=False)
+
+
+def _build_vobsub_subtitle_stream_record():
+    """Return one VobSub subtitle stream record for tests."""
+
+    return vobsub.subtitle_stream.SubtitleStreamRecord(
+        track_index=0,
+        mkvmerge_track_id=0,
+        language="en",
+        codec="VobSub",
+        codec_id="S_VOBSUB",
+        codec_kind=vobsub.config.subtitle_stream.CODEC_KIND_VOBSUB,
+        track_name="English (Normal)",
+        forced_track=False,
+        default_track=False,
+        dvd_stream_id=0x20)
+
+
+@mock.patch("vobsub.adapter.mkvextract.run_extract_track")
+@mock.patch("vobsub.adapter.mkvmerge.run_mux_subtitle_only")
+@mock.patch("vobsub.adapter.mkvmerge.run_identify_json")
+@mock.patch("vobsub.extract_subtitle.load_subtitle_stream_records")
+def test_extract_text_track_copies_srt(
+        mock_load_subtitle_stream_records,
+        mock_run_identify_json,
+        mock_run_mux_subtitle_only,
+        mock_run_extract_track,
+        tmp_path):
+    """Text UTF-8 track copies mkvextract SRT to final output."""
+
+    disc_root = str(tmp_path / "bluray")
+    output_directory_path = str(tmp_path / "out")
+    os.makedirs(disc_root)
+    os.makedirs(output_directory_path)
+
+    bluray_disc_input = vobsub.disc_input.DiscInput(
+        disc_root,
+        vobsub.config.disc_input.DISC_KIND_BLURAY_FOLDER,
+        "bluray:{disc_root}".format(disc_root=disc_root))
+    mock_load_subtitle_stream_records.return_value = (
+        [_build_utf8_subtitle_stream_record()],
+        bluray_disc_input)
+    mock_run_identify_json.return_value = TEMP_IDENTIFY_JSON
+
+    def _create_extracted_srt(input_mkv_filepath, track_id, output_prefix):
+        extracted_srt_filepath = "{output_prefix}.srt".format(
+            output_prefix=output_prefix)
+        with open(extracted_srt_filepath, "w", encoding="utf-8") as handle:
+            handle.write("1\n00:00:01,000 --> 00:00:02,000\nHello\n")
+
+    mock_run_extract_track.side_effect = _create_extracted_srt
+
+    output_srt_filepath = vobsub.extract_subtitle.extract_subtitle_track(
+        disc_root,
+        output_directory_path,
+        "en",
+        0)
+
+    assert output_srt_filepath == os.path.join(output_directory_path, "en_0.srt")
+    assert os.path.isfile(output_srt_filepath)
+    mock_run_mux_subtitle_only.assert_called_once_with(
+        "bluray:{disc_root}".format(disc_root=disc_root),
+        os.path.join(output_directory_path, ".vobsub_temp_0.mkv"),
+        5,
+        mkvmerge_append_sources=[])
+
+
+@mock.patch("vobsub.adapter.subtile_ocr.run_subtile_ocr")
+@mock.patch("vobsub.adapter.mkvextract.run_extract_track")
+@mock.patch("vobsub.dvd_subtitle_extract.build_dvd_subtitle_temp_mkv")
+@mock.patch("vobsub.extract_subtitle.load_subtitle_stream_records")
+def test_extract_vobsub_calls_subtile_ocr(
+        mock_load_subtitle_stream_records,
+        mock_build_dvd_subtitle_temp_mkv,
+        mock_run_extract_track,
+        mock_run_subtile_ocr,
+        tmp_path):
+    """VobSub track invokes subtile-ocr."""
+
+    disc_root = str(tmp_path / "dvd")
+    output_directory_path = str(tmp_path / "out")
+    os.makedirs(disc_root)
+    os.makedirs(output_directory_path)
+
+    dvd_disc_input = _build_dvd_disc_input(disc_root)
+    mock_load_subtitle_stream_records.return_value = (
+        [_build_vobsub_subtitle_stream_record()],
+        dvd_disc_input)
+
+    def _create_extracted_idx(input_mkv_filepath, track_id, output_prefix):
+        idx_filepath = "{output_prefix}.idx".format(output_prefix=output_prefix)
+        sub_filepath = "{output_prefix}.sub".format(output_prefix=output_prefix)
+        with open(idx_filepath, "wb") as handle:
+            handle.write(b"idx")
+        with open(sub_filepath, "wb") as handle:
+            handle.write(b"sub")
+
+    mock_run_extract_track.side_effect = _create_extracted_idx
+
+    def _write_srt(idx_filepath, output_srt_filepath, tesseract_language, **kwargs):
+        with open(output_srt_filepath, "w", encoding="utf-8") as handle:
+            handle.write("1\n00:00:01,000 --> 00:00:02,000\nOCR\n")
+
+    mock_run_subtile_ocr.side_effect = _write_srt
+
+    output_srt_filepath = vobsub.extract_subtitle.extract_subtitle_track(
+        disc_root,
+        output_directory_path,
+        "en",
+        0)
+
+    assert os.path.isfile(output_srt_filepath)
+    mock_build_dvd_subtitle_temp_mkv.assert_called_once_with(
+        dvd_disc_input,
+        0,
+        os.path.join(output_directory_path, ".vobsub_temp_0.mkv"))
+    mock_run_subtile_ocr.assert_called_once()
+    call_args = mock_run_subtile_ocr.call_args
+    assert call_args[0][2] == "eng"
+
+
+@mock.patch("vobsub.adapter.pgsocr.run_pgsocr")
+@mock.patch("vobsub.adapter.mkvextract.run_extract_track")
+@mock.patch("vobsub.adapter.mkvmerge.run_mux_subtitle_only")
+@mock.patch("vobsub.adapter.mkvmerge.run_identify_json")
+@mock.patch("vobsub.disc_input.classify_disc_root")
+def test_extract_pgs_calls_pgsocr(
+        mock_classify_disc_root,
+        mock_run_identify_json,
+        mock_run_mux_subtitle_only,
+        mock_run_extract_track,
+        mock_run_pgsocr,
+        tmp_path):
+    """PGS track invokes pgsocr."""
+
+    disc_root = str(tmp_path / "bluray")
+    output_directory_path = str(tmp_path / "out")
+    os.makedirs(disc_root)
+    os.makedirs(output_directory_path)
+
+    pgs_identify_json = {
+        "tracks": [
+            {
+                "id": 4,
+                "type": "subtitles",
+                "codec": "PGS",
+                "properties": {
+                    "codec_id": "S_HDMV/PGS",
+                    "language": "en",
+                },
+            },
+        ],
+    }
+
+    mock_classify_disc_root.return_value = vobsub.disc_input.DiscInput(
+        disc_root,
+        "bluray_folder",
+        "bluray:{disc_root}".format(disc_root=disc_root))
+    mock_run_identify_json.side_effect = [
+        pgs_identify_json,
+        TEMP_IDENTIFY_JSON,
+    ]
+
+    def _create_extracted_sup(input_mkv_filepath, track_id, output_prefix):
+        sup_filepath = "{output_prefix}.sup".format(output_prefix=output_prefix)
+        with open(sup_filepath, "wb") as handle:
+            handle.write(b"sup")
+
+    mock_run_extract_track.side_effect = _create_extracted_sup
+
+    def _write_pgsocr_srt(sup_filepath, output_directory_path, ocr_language):
+        sup_basename = os.path.basename(sup_filepath)
+        sup_stem, _ = os.path.splitext(sup_basename)
+        srt_filepath = os.path.join(
+            output_directory_path,
+            "{sup_stem}.srt".format(sup_stem=sup_stem))
+        with open(srt_filepath, "w", encoding="utf-8") as handle:
+            handle.write("1\n00:00:01,000 --> 00:00:02,000\nPGS\n")
+
+    mock_run_pgsocr.side_effect = _write_pgsocr_srt
+
+    output_srt_filepath = vobsub.extract_subtitle.extract_subtitle_track(
+        disc_root,
+        output_directory_path,
+        "en",
+        0)
+
+    assert os.path.isfile(output_srt_filepath)
+    mock_run_pgsocr.assert_called_once()
+
+
+@mock.patch("vobsub.extract_subtitle.load_subtitle_stream_records")
+def test_extract_rejects_language_mismatch(
+        mock_load_subtitle_stream_records,
+        tmp_path):
+    """extract fails when LANGUAGE does not match the selected track."""
+
+    disc_root = str(tmp_path / "dvd")
+    output_directory_path = str(tmp_path / "out")
+    os.makedirs(disc_root)
+
+    mock_load_subtitle_stream_records.return_value = (
+        [_build_utf8_subtitle_stream_record()],
+        _build_dvd_disc_input(disc_root))
+
+    with pytest.raises(ValueError, match="language mismatch"):
+        vobsub.extract_subtitle.extract_subtitle_track(
+            disc_root,
+            output_directory_path,
+            "fr",
+            0)
+
+
+@mock.patch("vobsub.extract_subtitle.load_subtitle_stream_records")
+def test_extract_rejects_track_index_out_of_range(
+        mock_load_subtitle_stream_records,
+        tmp_path):
+    """extract fails when TRACK_INDEX is out of range."""
+
+    disc_root = str(tmp_path / "dvd")
+    output_directory_path = str(tmp_path / "out")
+    os.makedirs(disc_root)
+
+    mock_load_subtitle_stream_records.return_value = (
+        [_build_utf8_subtitle_stream_record()],
+        _build_dvd_disc_input(disc_root))
+
+    with pytest.raises(ValueError, match="track_index out of range"):
+        vobsub.extract_subtitle.extract_subtitle_track(
+            disc_root,
+            output_directory_path,
+            "en",
+            3)

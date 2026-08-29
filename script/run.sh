@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+
+# Run vob_subtitle_extractor in Docker with host paths bind-mounted at the same
+# absolute paths inside the container. Builds the image on demand when missing.
+# Usage:
+#   run.sh list DISC_ROOT
+#   run.sh extract DISC_ROOT OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [extract flags...]
+
+set -euo pipefail
+
+SCRIPT_DIRECTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BUILD_SCRIPT_FILEPATH="${SCRIPT_DIRECTORY}/build.sh"
+IMAGE_TAG="vob_subtitle_extractor:latest"
+
+usage_help() {
+  cat <<'USAGE'
+Usage:
+  run.sh [--image IMAGE_TAG] list DISC_ROOT
+  run.sh [--image IMAGE_TAG] extract DISC_ROOT OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [flags...]
+
+Bind-mount disc_root (read-only) and output_directory_path (read-write) using the
+same absolute host paths inside the container. Builds the Docker image on demand
+when it is not already present locally.
+
+Default image: vob_subtitle_extractor:latest
+
+  --image IMAGE_TAG  Docker image to run (default: vob_subtitle_extractor:latest)
+  -h, --help         Show this help
+USAGE
+}
+
+die() {
+  echo "error: $*" >&2
+  exit 1
+}
+
+resolve_absolute_path() {
+  local INPUT_PATH="$1"
+
+  if [[ ! -e "$INPUT_PATH" ]]; then
+    die "path does not exist: ${INPUT_PATH}"
+  fi
+
+  readlink -f "$INPUT_PATH"
+}
+
+is_image_present_locally() {
+  docker image inspect "$IMAGE_TAG" >/dev/null 2>&1
+}
+
+ensure_image_available() {
+  if is_image_present_locally; then
+    return 0
+  fi
+
+  echo "Image not found locally; building ${IMAGE_TAG}" >&2
+  "$BUILD_SCRIPT_FILEPATH" "$IMAGE_TAG"
+
+  if ! is_image_present_locally; then
+    die "Docker build did not produce image: ${IMAGE_TAG}"
+  fi
+}
+
+run_docker() {
+  docker run --rm --pull never "$@"
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h | --help)
+      usage_help
+      exit 0
+      ;;
+    --image)
+      if [[ $# -lt 2 ]]; then
+        die "--image requires a value"
+      fi
+      IMAGE_TAG="$2"
+      shift 2
+      ;;
+    list | extract)
+      break
+      ;;
+    *)
+      die "unknown option or missing subcommand: $1 (use -h for help)"
+      ;;
+  esac
+done
+
+SUBCOMMAND="${1:-}"
+if [[ "$SUBCOMMAND" == "" ]]; then
+  usage_help >&2
+  exit 1
+fi
+shift
+
+ensure_image_available
+
+case "$SUBCOMMAND" in
+  list)
+    if [[ $# -ne 1 ]]; then
+      die "usage: run.sh list DISC_ROOT"
+    fi
+
+    DISC_ROOT="$(resolve_absolute_path "$1")"
+
+    run_docker \
+      -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
+      "$IMAGE_TAG" \
+      list "$DISC_ROOT"
+    ;;
+
+  extract)
+    if [[ $# -lt 4 ]]; then
+      die "usage: run.sh extract DISC_ROOT OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [flags...]"
+    fi
+
+    DISC_ROOT="$(resolve_absolute_path "$1")"
+    OUTPUT_DIRECTORY_PATH="$2"
+    LANGUAGE="$3"
+    TRACK_INDEX="$4"
+    shift 4
+
+    if [[ ! -d "$OUTPUT_DIRECTORY_PATH" ]]; then
+      mkdir -p "$OUTPUT_DIRECTORY_PATH"
+    fi
+    OUTPUT_DIRECTORY_PATH="$(resolve_absolute_path "$OUTPUT_DIRECTORY_PATH")"
+
+    run_docker \
+      -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
+      -v "${OUTPUT_DIRECTORY_PATH}:${OUTPUT_DIRECTORY_PATH}:rw" \
+      "$IMAGE_TAG" \
+      extract "$DISC_ROOT" "$OUTPUT_DIRECTORY_PATH" "$LANGUAGE" "$TRACK_INDEX" \
+      "$@"
+    ;;
+
+  *)
+    die "unknown subcommand: ${SUBCOMMAND} (expected list or extract)"
+    ;;
+esac
