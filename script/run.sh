@@ -3,7 +3,8 @@
 # Run vob_subtitle_extractor in Docker with host paths bind-mounted at the same
 # absolute paths inside the container. Builds the image on demand when missing.
 # Usage:
-#   run.sh list DISC_ROOT
+#   run.sh titles DISC_ROOT
+#   run.sh list DISC_ROOT [--title-number N]
 #   run.sh extract DISC_ROOT OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [extract flags...]
 
 set -euo pipefail
@@ -15,12 +16,15 @@ IMAGE_TAG="vob_subtitle_extractor:latest"
 usage_help() {
   cat <<'USAGE'
 Usage:
-  run.sh list DISC_ROOT
+  run.sh titles DISC_ROOT
+  run.sh list DISC_ROOT [--title-number N]
   run.sh extract DISC_ROOT OUTPUT_DIRECTORY_PATH LANGUAGE TRACK_INDEX [flags...]
 
 Bind-mount disc_root (read-only) and output_directory_path (read-write) using the
 same absolute host paths inside the container. Builds the Docker image on demand
 when it is not already present locally (vob_subtitle_extractor:latest).
+
+Rebuild after code changes: ./script/build.sh
 
   -h, --help         Show this help
 USAGE
@@ -68,7 +72,7 @@ while [[ $# -gt 0 ]]; do
       usage_help
       exit 0
       ;;
-    list | extract)
+    titles | list | extract)
       break
       ;;
     *)
@@ -87,17 +91,34 @@ shift
 ensure_image_available
 
 case "$SUBCOMMAND" in
-  list)
-    if [[ $# -ne 1 ]]; then
-      die "usage: run.sh list DISC_ROOT"
+  titles)
+    if [[ $# -lt 1 ]]; then
+      die "usage: run.sh titles DISC_ROOT"
     fi
 
     DISC_ROOT="$(resolve_absolute_path "$1")"
+    shift
 
     run_docker \
       -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
       "$IMAGE_TAG" \
-      list "$DISC_ROOT"
+      titles "$DISC_ROOT" \
+      "$@"
+    ;;
+
+  list)
+    if [[ $# -lt 1 ]]; then
+      die "usage: run.sh list DISC_ROOT [--title-number N]"
+    fi
+
+    DISC_ROOT="$(resolve_absolute_path "$1")"
+    shift
+
+    run_docker \
+      -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
+      "$IMAGE_TAG" \
+      list "$DISC_ROOT" \
+      "$@"
     ;;
 
   extract)
@@ -125,6 +146,6 @@ case "$SUBCOMMAND" in
     ;;
 
   *)
-    die "unknown subcommand: ${SUBCOMMAND} (expected list or extract)"
+    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list, or extract)"
     ;;
 esac

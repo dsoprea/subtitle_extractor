@@ -2,7 +2,7 @@ import sys
 
 import tabulate
 
-import vobsub.extract_subtitle
+import vobsub.config.subtitle_stream
 import vobsub.subtitle_stream
 
 
@@ -15,15 +15,73 @@ def _format_boolean_flag(value):
     return "no"
 
 
+def _format_subtitle_payload_kind(codec_kind):
+    """Return text or bitmap for one subtitle codec kind."""
+
+    if codec_kind in (
+            vobsub.config.subtitle_stream.CODEC_KIND_TEXT_UTF8,
+            vobsub.config.subtitle_stream.CODEC_KIND_TEXT_ASS):
+        return "text"
+
+    if codec_kind in (
+            vobsub.config.subtitle_stream.CODEC_KIND_VOBSUB,
+            vobsub.config.subtitle_stream.CODEC_KIND_PGS):
+        return "bitmap"
+
+    return "unknown"
+
+
+def _build_dvd_content_size_rank(dvd_content_label):
+    """Return sortable size rank for one DVD subtitle content label."""
+
+    if dvd_content_label == vobsub.config.subtitle_stream.DVD_CONTENT_LABEL_LARGE:
+        return 2
+
+    if dvd_content_label == vobsub.config.subtitle_stream.DVD_CONTENT_LABEL_NORMAL:
+        return 1
+
+    return 0
+
+
+def _build_largest_track_index_set(subtitle_stream_records):
+    """Return track indexes marked largest within each language group."""
+
+    subtitle_stream_records_by_language = {}
+
+    for subtitle_stream_record in subtitle_stream_records:
+        language = subtitle_stream_record.language
+        if language not in subtitle_stream_records_by_language:
+            subtitle_stream_records_by_language[language] = []
+
+        subtitle_stream_records_by_language[language].append(subtitle_stream_record)
+
+    largest_track_index_set = set()
+
+    for language_records in subtitle_stream_records_by_language.values():
+        winning_subtitle_stream_record = max(
+            language_records,
+            key=lambda subtitle_stream_record: (
+                _build_dvd_content_size_rank(subtitle_stream_record.dvd_content_label),
+                subtitle_stream_record.default_track,
+                -subtitle_stream_record.track_index))
+        largest_track_index_set.add(winning_subtitle_stream_record.track_index)
+
+    return largest_track_index_set
+
+
 def write_subtitle_stream_table_to_stdout(subtitle_stream_records):
     """Print subtitle stream records as a tabulate table."""
 
+    largest_track_index_set = _build_largest_track_index_set(subtitle_stream_records)
     table_rows = []
 
     for subtitle_stream_record in subtitle_stream_records:
         table_rows.append([
             subtitle_stream_record.track_index,
             subtitle_stream_record.language,
+            _format_subtitle_payload_kind(subtitle_stream_record.codec_kind),
+            _format_boolean_flag(
+                subtitle_stream_record.track_index in largest_track_index_set),
             subtitle_stream_record.codec_id,
             subtitle_stream_record.codec,
             subtitle_stream_record.track_name,
@@ -36,12 +94,15 @@ def write_subtitle_stream_table_to_stdout(subtitle_stream_records):
         headers=[
             "track_index",
             "language",
+            "kind",
+            "largest",
             "codec_id",
             "codec",
             "name",
             "forced",
             "default",
-        ])
+        ],
+        tablefmt="simple")
 
     sys.stdout.write(output_text)
     sys.stdout.write("\n\n")

@@ -15,7 +15,8 @@ class SubtitleStreamRecord:
             track_name,
             forced_track,
             default_track,
-            dvd_stream_id=None):
+            dvd_stream_id=None,
+            dvd_content_label=None):
         self.track_index = track_index
         self.mkvmerge_track_id = mkvmerge_track_id
         self.language = language
@@ -26,6 +27,7 @@ class SubtitleStreamRecord:
         self.forced_track = forced_track
         self.default_track = default_track
         self.dvd_stream_id = dvd_stream_id
+        self.dvd_content_label = dvd_content_label
 
 
 def _read_track_language(properties):

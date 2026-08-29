@@ -15,5 +15,7 @@ def test_list_main_prints_table(
     exit_code = vobsub.entrypoint.list.main(["/path/to/disc"])
 
     assert exit_code == 0
-    mock_load_subtitle_stream_records.assert_called_once_with("/path/to/disc")
+    mock_load_subtitle_stream_records.assert_called_once_with(
+        "/path/to/disc",
+        title_number=None)
     mock_write_subtitle_stream_table_to_stdout.assert_called_once()

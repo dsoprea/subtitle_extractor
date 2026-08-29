@@ -26,4 +26,5 @@ def test_extract_main_calls_orchestrator(mock_extract_subtitle_track):
         0,
         keep_intermediate=False,
         ifo_filepath=None,
-        tesseract_language="eng")
+        tesseract_language="eng",
+        title_number=None)

@@ -11,11 +11,13 @@ class DiscInput:
             disc_root,
             disc_kind,
             mkvmerge_source,
-            mkvmerge_append_sources=None):
+            mkvmerge_append_sources=None,
+            title_number=None):
         self.disc_root = disc_root
         self.disc_kind = disc_kind
         self.mkvmerge_source = mkvmerge_source
         self.mkvmerge_append_sources = mkvmerge_append_sources or []
+        self.title_number = title_number
 
 
 def _normalize_disc_root(disc_root):
@@ -63,16 +65,43 @@ def discover_main_dvd_title_number(disc_root):
     return min(title_numbers)
 
 
-def _discover_dvd_title_vob_filepaths(disc_root):
-    """Return ordered title VOB filepaths for the main DVD title set."""
+def _validate_dvd_title_number_exists(disc_root, title_number):
+    """Raise ValueError when title_number has no multiplex VOB on disc_root."""
+
+    video_ts_path = os.path.join(
+        disc_root,
+        vobsub.config.disc_input.VIDEO_TS_DIRECTORY_NAME)
+    first_vob_filename = "VTS_{title_number:02d}_1.VOB".format(
+        title_number=title_number)
+    first_vob_filepath = os.path.join(video_ts_path, first_vob_filename)
+
+    if not os.path.isfile(first_vob_filepath):
+        raise ValueError(
+            "DVD title {title_number} does not exist under {video_ts_path}".format(
+                title_number=title_number,
+                video_ts_path=video_ts_path))
+
+
+def resolve_dvd_title_number(disc_root, title_number=None):
+    """Return DVD title number, validating an explicit selection when given."""
+
+    if title_number is not None:
+        _validate_dvd_title_number_exists(disc_root, title_number)
+
+        return title_number
+
+    return discover_main_dvd_title_number(disc_root)
+
+
+def _discover_dvd_title_vob_filepaths(disc_root, title_number):
+    """Return ordered title VOB filepaths for one DVD title set."""
 
     video_ts_path = os.path.join(
         disc_root,
         vobsub.config.disc_input.VIDEO_TS_DIRECTORY_NAME)
 
-    main_title_number = discover_main_dvd_title_number(disc_root)
     title_vob_prefix = "VTS_{title_number:02d}_".format(
-        title_number=main_title_number)
+        title_number=title_number)
 
     title_vob_filepaths = []
     for entry_name in sorted(os.listdir(video_ts_path)):
@@ -89,32 +118,36 @@ def _discover_dvd_title_vob_filepaths(disc_root):
         raise ValueError(
             "DVD rip has no multiplex VOB files for title {title_number} under "
             "{video_ts_path}".format(
-                title_number=main_title_number,
+                title_number=title_number,
                 video_ts_path=video_ts_path))
 
     return title_vob_filepaths
 
 
-def _build_dvd_folder_disc_input(disc_root):
+def _build_dvd_folder_disc_input(disc_root, title_number=None):
     """Return DiscInput for a DVD folder rip using title VOB filepaths."""
 
-    title_vob_filepaths = _discover_dvd_title_vob_filepaths(disc_root)
+    resolved_title_number = resolve_dvd_title_number(disc_root, title_number)
+    title_vob_filepaths = _discover_dvd_title_vob_filepaths(
+        disc_root,
+        resolved_title_number)
 
     return DiscInput(
         disc_root,
         vobsub.config.disc_input.DISC_KIND_DVD_FOLDER,
         title_vob_filepaths[0],
-        mkvmerge_append_sources=title_vob_filepaths[1:])
+        mkvmerge_append_sources=title_vob_filepaths[1:],
+        title_number=resolved_title_number)
 
 
-def _classify_directory_disc_root(disc_root):
+def _classify_directory_disc_root(disc_root, title_number=None):
     """Classify a directory disc root as DVD or Blu-ray folder."""
 
     if _directory_contains_child(
             disc_root,
             vobsub.config.disc_input.VIDEO_TS_DIRECTORY_NAME):
 
-        return _build_dvd_folder_disc_input(disc_root)
+        return _build_dvd_folder_disc_input(disc_root, title_number=title_number)
 
     if _directory_contains_child(
             disc_root,
@@ -127,7 +160,8 @@ def _classify_directory_disc_root(disc_root):
         return DiscInput(
             disc_root,
             vobsub.config.disc_input.DISC_KIND_BLURAY_FOLDER,
-            bluray_source)
+            bluray_source,
+            title_number=title_number)
 
     raise ValueError(
         "disc root is not a DVD or Blu-ray rip: missing {video_ts} and {bdmv} "
@@ -137,7 +171,7 @@ def _classify_directory_disc_root(disc_root):
             disc_root=disc_root))
 
 
-def _classify_file_disc_root(disc_root):
+def _classify_file_disc_root(disc_root, title_number=None):
     """Classify a file disc root as DVD or Blu-ray ISO."""
 
     _, extension = os.path.splitext(disc_root)
@@ -157,26 +191,27 @@ def _classify_file_disc_root(disc_root):
     return DiscInput(
         disc_root,
         vobsub.config.disc_input.DISC_KIND_DVD_ISO,
-        disc_root)
+        disc_root,
+        title_number=title_number)
 
 
-def classify_disc_root(disc_root):
+def classify_disc_root(disc_root, title_number=None):
     """Validate disc_root and return DiscInput with mkvmerge source."""
 
     normalized_disc_root = _normalize_disc_root(disc_root)
 
     if os.path.isfile(normalized_disc_root):
-        return _classify_file_disc_root(normalized_disc_root)
+        return _classify_file_disc_root(normalized_disc_root, title_number=title_number)
 
     if os.path.isdir(normalized_disc_root):
-        return _classify_directory_disc_root(normalized_disc_root)
+        return _classify_directory_disc_root(normalized_disc_root, title_number=title_number)
 
     raise ValueError(
         "disc root does not exist: {disc_root}".format(
             disc_root=normalized_disc_root))
 
 
-def build_bluray_iso_disc_input(disc_root):
+def build_bluray_iso_disc_input(disc_root, title_number=None):
     """Return DiscInput for a Blu-ray ISO using bluray: mkvmerge source."""
 
     normalized_disc_root = _normalize_disc_root(disc_root)
@@ -187,7 +222,33 @@ def build_bluray_iso_disc_input(disc_root):
     return DiscInput(
         normalized_disc_root,
         vobsub.config.disc_input.DISC_KIND_BLURAY_ISO,
-        bluray_source)
+        bluray_source,
+        title_number=title_number)
+
+
+def build_mkvmerge_title_selection_arguments(disc_input):
+    """Return mkvmerge title/playlist arguments for disc_input.title_number."""
+
+    if disc_input.title_number is None:
+        return []
+
+    if disc_input.disc_kind in (
+            vobsub.config.disc_input.DISC_KIND_DVD_ISO,
+            vobsub.config.disc_input.DISC_KIND_DVD_FOLDER):
+        return [
+            "--title",
+            str(disc_input.title_number),
+        ]
+
+    if disc_input.disc_kind in (
+            vobsub.config.disc_input.DISC_KIND_BLURAY_FOLDER,
+            vobsub.config.disc_input.DISC_KIND_BLURAY_ISO):
+        return [
+            "--playlist",
+            str(disc_input.title_number),
+        ]
+
+    return []
 
 
 def discover_dvd_ifo_filepath(disc_input):
@@ -207,6 +268,14 @@ def discover_dvd_ifo_filepath(disc_input):
 
     if not os.path.isdir(video_ts_path):
         return None
+
+    if disc_input.title_number is not None:
+        title_ifo_filepath = os.path.join(
+            video_ts_path,
+            "VTS_{title_number:02d}_0.IFO".format(
+                title_number=disc_input.title_number))
+        if os.path.isfile(title_ifo_filepath):
+            return title_ifo_filepath
 
     candidate_ifo_filepath = os.path.join(video_ts_path, "VTS_01_0.IFO")
     if os.path.isfile(candidate_ifo_filepath):

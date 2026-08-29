@@ -51,18 +51,29 @@ def _run_mkvmerge_checked(command_arguments, *, error_detail, output_mkv_filepat
             stderr=stderr_text))
 
 
-def run_identify_json(mkvmerge_source):
+def _build_mkvmerge_command_prefix(mkvmerge_title_selection_arguments):
+    """Return mkvmerge argv prefix before the input source."""
+
+    command_arguments = [MKVMERGE_COMMAND]
+
+    command_arguments.extend(mkvmerge_title_selection_arguments)
+
+    return command_arguments
+
+
+def run_identify_json(mkvmerge_source, mkvmerge_title_selection_arguments=None):
     """Return parsed JSON from mkvmerge --identify for mkvmerge_source."""
 
     ensure_mkvmerge_available()
 
-    command_arguments = [
-        MKVMERGE_COMMAND,
+    command_arguments = _build_mkvmerge_command_prefix(
+        mkvmerge_title_selection_arguments or [])
+    command_arguments.extend([
         "--identification-format",
         "json",
         "--identify",
         mkvmerge_source,
-    ]
+    ])
 
     completed = vobsub.adapter.subprocess_run.run_command_checked(
         command_arguments,
@@ -75,13 +86,15 @@ def run_mux_subtitle_only(
         mkvmerge_source,
         output_mkv_filepath,
         mkvmerge_track_id,
-        mkvmerge_append_sources=None):
+        mkvmerge_append_sources=None,
+        mkvmerge_title_selection_arguments=None):
     """Mux a single subtitle track into output_mkv_filepath."""
 
     ensure_mkvmerge_available()
 
-    command_arguments = [
-        MKVMERGE_COMMAND,
+    command_arguments = _build_mkvmerge_command_prefix(
+        mkvmerge_title_selection_arguments or [])
+    command_arguments.extend([
         "-o",
         output_mkv_filepath,
         "--no-video",
@@ -89,7 +102,7 @@ def run_mux_subtitle_only(
         "--subtitle-tracks",
         str(mkvmerge_track_id),
         mkvmerge_source,
-    ]
+    ])
 
     if mkvmerge_append_sources is not None:
         for append_source in mkvmerge_append_sources:

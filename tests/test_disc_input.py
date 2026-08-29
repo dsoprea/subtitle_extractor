@@ -74,6 +74,62 @@ def test_reject_plain_directory(tmp_path):
         vobsub.disc_input.classify_disc_root(disc_root)
 
 
+def test_classify_dvd_folder_with_title_number(tmp_path):
+    """DVD folder honors an explicit title number for mkvmerge VOB sources."""
+
+    disc_root = str(tmp_path / "MyDvd")
+    video_ts_path = os.path.join(disc_root, "VIDEO_TS")
+    os.makedirs(video_ts_path)
+    title_one_vob_filepath = os.path.join(video_ts_path, "VTS_01_1.VOB")
+    title_four_vob_filepath = os.path.join(video_ts_path, "VTS_04_1.VOB")
+    with open(title_one_vob_filepath, "wb") as handle:
+        handle.write(b"")
+    with open(title_four_vob_filepath, "wb") as handle:
+        handle.write(b"")
+
+    disc_input = vobsub.disc_input.classify_disc_root(disc_root, title_number=4)
+
+    assert disc_input.title_number == 4
+    assert disc_input.mkvmerge_source == title_four_vob_filepath
+    assert disc_input.mkvmerge_append_sources == []
+
+
+def test_resolve_dvd_title_number_rejects_missing_title(tmp_path):
+    """Explicit DVD title numbers must exist on the rip."""
+
+    disc_root = str(tmp_path / "MyDvd")
+    video_ts_path = os.path.join(disc_root, "VIDEO_TS")
+    os.makedirs(video_ts_path)
+    title_one_vob_filepath = os.path.join(video_ts_path, "VTS_01_1.VOB")
+    with open(title_one_vob_filepath, "wb") as handle:
+        handle.write(b"")
+
+    with pytest.raises(ValueError, match="title 9 does not exist"):
+        vobsub.disc_input.resolve_dvd_title_number(disc_root, title_number=9)
+
+
+def test_discover_dvd_ifo_filepath_for_selected_title(tmp_path):
+    """discover_dvd_ifo_filepath prefers the selected title IFO."""
+
+    disc_root = str(tmp_path / "dvd")
+    video_ts_path = os.path.join(disc_root, "VIDEO_TS")
+    os.makedirs(video_ts_path)
+    title_four_ifo_filepath = os.path.join(video_ts_path, "VTS_04_0.IFO")
+    title_one_vob_filepath = os.path.join(video_ts_path, "VTS_01_1.VOB")
+    title_four_vob_filepath = os.path.join(video_ts_path, "VTS_04_1.VOB")
+    with open(title_four_ifo_filepath, "wb") as handle:
+        handle.write(b"")
+    with open(title_one_vob_filepath, "wb") as handle:
+        handle.write(b"")
+    with open(title_four_vob_filepath, "wb") as handle:
+        handle.write(b"")
+
+    disc_input = vobsub.disc_input.classify_disc_root(disc_root, title_number=4)
+    discovered_ifo_filepath = vobsub.disc_input.discover_dvd_ifo_filepath(disc_input)
+
+    assert discovered_ifo_filepath == title_four_ifo_filepath
+
+
 def test_discover_dvd_ifo_filepath(tmp_path):
     """discover_dvd_ifo_filepath returns VTS_01_0.IFO when present."""
 

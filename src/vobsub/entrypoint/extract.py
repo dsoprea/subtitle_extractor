@@ -37,6 +37,10 @@ def build_argument_parser():
     parser.add_argument(
         "--tesseract-lang",
         help="Tesseract language code for subtile-ocr (default: derived from language)")
+    parser.add_argument(
+        "--title-number",
+        type=int,
+        help="DVD title number or Blu-ray playlist index (see titles)")
 
     return parser
 
@@ -57,7 +61,8 @@ def main(argv=None):
         arguments.track_index,
         keep_intermediate=arguments.keep_intermediate,
         ifo_filepath=arguments.ifo_filepath,
-        tesseract_language=arguments.tesseract_lang)
+        tesseract_language=arguments.tesseract_lang,
+        title_number=arguments.title_number)
 
     sys.stdout.write(
         "{output_srt_filepath}\n".format(

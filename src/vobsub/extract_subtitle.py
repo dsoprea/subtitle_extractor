@@ -64,34 +64,43 @@ def _validate_track_selection(subtitle_stream_record, language, track_index):
 def _load_identify_json_with_bluray_iso_fallback(disc_input):
     """Run mkvmerge identify, retrying Blu-ray ISO when DVD ISO fails."""
 
+    mkvmerge_title_selection_arguments = (
+        vobsub.disc_input.build_mkvmerge_title_selection_arguments(disc_input))
+
     try:
         return (
-            vobsub.adapter.mkvmerge.run_identify_json(disc_input.mkvmerge_source),
+            vobsub.adapter.mkvmerge.run_identify_json(
+                disc_input.mkvmerge_source,
+                mkvmerge_title_selection_arguments=mkvmerge_title_selection_arguments),
             disc_input)
     except vobsub.adapter.subprocess_run.SubprocessCommandError:
         if disc_input.disc_kind != vobsub.config.disc_input.DISC_KIND_DVD_ISO:
             raise
 
     bluray_disc_input = vobsub.disc_input.build_bluray_iso_disc_input(
-        disc_input.disc_root)
+        disc_input.disc_root,
+        title_number=disc_input.title_number)
+    bluray_title_selection_arguments = (
+        vobsub.disc_input.build_mkvmerge_title_selection_arguments(bluray_disc_input))
     identify_json = vobsub.adapter.mkvmerge.run_identify_json(
-        bluray_disc_input.mkvmerge_source)
+        bluray_disc_input.mkvmerge_source,
+        mkvmerge_title_selection_arguments=bluray_title_selection_arguments)
 
     return identify_json, bluray_disc_input
 
 
-def load_subtitle_stream_records(disc_root):
+def load_subtitle_stream_records(disc_root, title_number=None):
     """Classify disc_root and return subtitle stream records."""
 
-    disc_input = vobsub.disc_input.classify_disc_root(disc_root)
+    disc_input = vobsub.disc_input.classify_disc_root(
+        disc_root,
+        title_number=title_number)
 
     if disc_input.disc_kind == vobsub.config.disc_input.DISC_KIND_DVD_FOLDER:
-        main_title_number = vobsub.disc_input.discover_main_dvd_title_number(
-            disc_input.disc_root)
         subtitle_stream_records = (
             vobsub.dvd_subtitle_lsdvd.build_subtitle_stream_records_from_lsdvd(
                 disc_input.disc_root,
-                main_title_number))
+                disc_input.title_number))
 
         return subtitle_stream_records, disc_input
 
@@ -296,12 +305,15 @@ def extract_subtitle_track(
         *,
         keep_intermediate=False,
         ifo_filepath=None,
-        tesseract_language=None):
+        tesseract_language=None,
+        title_number=None):
     """Extract one subtitle track to SRT under output_directory_path."""
 
     os.makedirs(output_directory_path, exist_ok=True)
 
-    subtitle_stream_records, disc_input = load_subtitle_stream_records(disc_root)
+    subtitle_stream_records, disc_input = load_subtitle_stream_records(
+        disc_root,
+        title_number=title_number)
 
     if track_index < 0 or track_index >= len(subtitle_stream_records):
         raise ValueError(
@@ -349,13 +361,16 @@ def extract_subtitle_track(
             _build_bluray_extract_progress_step_count())
 
         temp_mkv_filepath = _build_temp_mkv_filepath(output_directory_path, track_index)
+        mkvmerge_title_selection_arguments = (
+            vobsub.disc_input.build_mkvmerge_title_selection_arguments(disc_input))
 
         progress_bar.advance("mux subtitle track")
         vobsub.adapter.mkvmerge.run_mux_subtitle_only(
             disc_input.mkvmerge_source,
             temp_mkv_filepath,
             subtitle_stream_record.mkvmerge_track_id,
-            mkvmerge_append_sources=disc_input.mkvmerge_append_sources)
+            mkvmerge_append_sources=disc_input.mkvmerge_append_sources,
+            mkvmerge_title_selection_arguments=mkvmerge_title_selection_arguments)
         temp_mkv_track_id = _get_single_subtitle_track_id_from_mkv(temp_mkv_filepath)
         extract_prefix = _build_extract_prefix(output_directory_path, track_index)
 

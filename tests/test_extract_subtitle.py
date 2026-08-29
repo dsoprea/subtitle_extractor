@@ -126,7 +126,8 @@ def test_extract_text_track_copies_srt(
         "bluray:{disc_root}".format(disc_root=disc_root),
         os.path.join(output_directory_path, ".vobsub_temp_0.mkv"),
         5,
-        mkvmerge_append_sources=[])
+        mkvmerge_append_sources=[],
+        mkvmerge_title_selection_arguments=[])
 
 
 @mock.patch("vobsub.dvd_subtitle_extract.extract_dvd_subtitle_to_srt")

@@ -91,11 +91,9 @@ def extract_dvd_subtitle_to_srt(
 
     output_directory_path = os.path.dirname(output_srt_filepath)
     title_vob_filepaths = _list_title_vob_filepaths(disc_input)
-    main_title_number = vobsub.disc_input.discover_main_dvd_title_number(
-        disc_input.disc_root)
     title_length_seconds = vobsub.dvd_subtitle_lsdvd.get_title_length_seconds(
         disc_input.disc_root,
-        main_title_number)
+        disc_input.title_number)
     playback_offsets = vobsub.adapter.ffprobe.compute_title_vob_playback_offsets(
         title_vob_filepaths,
         title_length_seconds)

@@ -1,6 +1,7 @@
 import argparse
 import sys
 
+import vobsub.config.disc_input
 import vobsub.config.entrypoint.vob_subtitle_extractor
 import vobsub.extract_subtitle
 import vobsub.subtitle_list_output
@@ -17,8 +18,23 @@ def build_argument_parser():
     parser.add_argument(
         "disc_root",
         help="DVD/Blu-ray rip directory or disc image filepath")
+    parser.add_argument(
+        "--title-number",
+        type=int,
+        help="DVD title number or Blu-ray playlist index (see titles)")
 
     return parser
+
+
+def _write_selected_dvd_title_to_stderr(disc_input):
+    """Write the selected DVD title number to stderr."""
+
+    if disc_input.disc_kind != vobsub.config.disc_input.DISC_KIND_DVD_FOLDER:
+        return
+
+    sys.stderr.write(
+        "DVD title {title_number}\n".format(
+            title_number=disc_input.title_number))
 
 
 def main(argv=None):
@@ -30,9 +46,11 @@ def main(argv=None):
     else:
         arguments = parser.parse_args(argv)
 
-    subtitle_stream_records, _disc_input = vobsub.extract_subtitle.load_subtitle_stream_records(
-        arguments.disc_root)
+    subtitle_stream_records, disc_input = vobsub.extract_subtitle.load_subtitle_stream_records(
+        arguments.disc_root,
+        title_number=arguments.title_number)
 
+    _write_selected_dvd_title_to_stderr(disc_input)
     vobsub.subtitle_list_output.write_subtitle_stream_table_to_stdout(
         subtitle_stream_records)
 
