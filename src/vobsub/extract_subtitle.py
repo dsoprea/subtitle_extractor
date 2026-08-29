@@ -8,6 +8,7 @@ import vobsub.adapter.pgsocr
 import vobsub.adapter.subprocess_run
 import vobsub.adapter.subtile_ocr
 import vobsub.ass_to_srt
+import vobsub.cli_progress
 import vobsub.config.disc_input
 import vobsub.config.subtitle_stream
 import vobsub.disc_input
@@ -281,6 +282,12 @@ def _collect_intermediate_filepaths(output_directory_path, track_index):
     return intermediate_filepaths
 
 
+def _build_bluray_extract_progress_step_count():
+    """Return total extract progress steps for one Blu-ray subtitle track."""
+
+    return 3
+
+
 def extract_subtitle_track(
         disc_root,
         output_directory_path,
@@ -311,79 +318,101 @@ def extract_subtitle_track(
     if ifo_filepath is None:
         ifo_filepath = vobsub.disc_input.discover_dvd_ifo_filepath(disc_input)
 
-    temp_mkv_filepath = _build_temp_mkv_filepath(output_directory_path, track_index)
     output_srt_filepath = _build_output_srt_filepath(
         output_directory_path,
         language,
         track_index)
 
-    if disc_input.disc_kind == vobsub.config.disc_input.DISC_KIND_DVD_FOLDER:
-        if subtitle_stream_record.dvd_stream_id is None:
-            raise ValueError(
-                "DVD subtitle track is missing dvd_stream_id for "
-                "track_index={track_index}".format(track_index=track_index))
+    progress_bar = None
 
-        vobsub.dvd_subtitle_extract.build_dvd_subtitle_temp_mkv(
-            disc_input,
-            subtitle_stream_record.dvd_stream_id,
-            temp_mkv_filepath)
-        temp_mkv_track_id = 0
-    else:
+    try:
+        if disc_input.disc_kind == vobsub.config.disc_input.DISC_KIND_DVD_FOLDER:
+            if subtitle_stream_record.dvd_stream_id is None:
+                raise ValueError(
+                    "DVD subtitle track is missing dvd_stream_id for "
+                    "track_index={track_index}".format(track_index=track_index))
+
+            resolved_tesseract_language = _resolve_tesseract_language(
+                language,
+                tesseract_language)
+            vobsub.dvd_subtitle_extract.extract_dvd_subtitle_to_srt(
+                disc_input,
+                subtitle_stream_record.dvd_stream_id,
+                output_srt_filepath,
+                tesseract_language=resolved_tesseract_language,
+                keep_intermediate=keep_intermediate,
+                show_progress=True)
+
+            return output_srt_filepath
+
+        progress_bar = vobsub.cli_progress.StderrProgressBar(
+            _build_bluray_extract_progress_step_count())
+
+        temp_mkv_filepath = _build_temp_mkv_filepath(output_directory_path, track_index)
+
+        progress_bar.advance("mux subtitle track")
         vobsub.adapter.mkvmerge.run_mux_subtitle_only(
             disc_input.mkvmerge_source,
             temp_mkv_filepath,
             subtitle_stream_record.mkvmerge_track_id,
             mkvmerge_append_sources=disc_input.mkvmerge_append_sources)
         temp_mkv_track_id = _get_single_subtitle_track_id_from_mkv(temp_mkv_filepath)
-    extract_prefix = _build_extract_prefix(output_directory_path, track_index)
+        extract_prefix = _build_extract_prefix(output_directory_path, track_index)
 
-    vobsub.adapter.mkvextract.run_extract_track(
-        temp_mkv_filepath,
-        temp_mkv_track_id,
-        extract_prefix)
+        progress_bar.advance("demux subtitle payload")
+        vobsub.adapter.mkvextract.run_extract_track(
+            temp_mkv_filepath,
+            temp_mkv_track_id,
+            extract_prefix)
 
-    codec_kind = subtitle_stream_record.codec_kind
+        codec_kind = subtitle_stream_record.codec_kind
 
-    if codec_kind in (
-            vobsub.config.subtitle_stream.CODEC_KIND_TEXT_UTF8,
-            vobsub.config.subtitle_stream.CODEC_KIND_TEXT_ASS):
-        _convert_text_extract_to_srt(
-            output_directory_path,
-            track_index,
-            codec_kind,
-            output_srt_filepath)
+        if codec_kind in (
+                vobsub.config.subtitle_stream.CODEC_KIND_TEXT_UTF8,
+                vobsub.config.subtitle_stream.CODEC_KIND_TEXT_ASS):
+            progress_bar.advance("convert to SRT")
+            _convert_text_extract_to_srt(
+                output_directory_path,
+                track_index,
+                codec_kind,
+                output_srt_filepath)
 
-    elif codec_kind == vobsub.config.subtitle_stream.CODEC_KIND_VOBSUB:
-        resolved_tesseract_language = _resolve_tesseract_language(
-            language,
-            tesseract_language)
-        _convert_vobsub_extract_to_srt(
-            output_directory_path,
-            track_index,
-            output_srt_filepath,
-            resolved_tesseract_language,
-            ifo_filepath)
+        elif codec_kind == vobsub.config.subtitle_stream.CODEC_KIND_VOBSUB:
+            resolved_tesseract_language = _resolve_tesseract_language(
+                language,
+                tesseract_language)
+            progress_bar.advance("OCR VobSub to SRT")
+            _convert_vobsub_extract_to_srt(
+                output_directory_path,
+                track_index,
+                output_srt_filepath,
+                resolved_tesseract_language,
+                ifo_filepath)
 
-    elif codec_kind == vobsub.config.subtitle_stream.CODEC_KIND_PGS:
-        resolved_ocr_language = _resolve_pgsocr_language(language)
-        _convert_pgs_extract_to_srt(
-            output_directory_path,
-            track_index,
-            output_srt_filepath,
-            resolved_ocr_language)
+        elif codec_kind == vobsub.config.subtitle_stream.CODEC_KIND_PGS:
+            resolved_ocr_language = _resolve_pgsocr_language(language)
+            progress_bar.advance("OCR PGS to SRT")
+            _convert_pgs_extract_to_srt(
+                output_directory_path,
+                track_index,
+                output_srt_filepath,
+                resolved_ocr_language)
 
-    else:
-        raise ValueError(
-            "unsupported subtitle codec for track_index={track_index}: "
-            "codec_id={codec_id}, codec={codec}".format(
-                track_index=track_index,
-                codec_id=subtitle_stream_record.codec_id,
-                codec=subtitle_stream_record.codec))
+        else:
+            raise ValueError(
+                "unsupported subtitle codec for track_index={track_index}: "
+                "codec_id={codec_id}, codec={codec}".format(
+                    track_index=track_index,
+                    codec_id=subtitle_stream_record.codec_id,
+                    codec=subtitle_stream_record.codec))
 
-    if not keep_intermediate:
-        intermediate_filepaths = _collect_intermediate_filepaths(
-            output_directory_path,
-            track_index)
-        _remove_intermediate_paths(intermediate_filepaths)
+        if not keep_intermediate:
+            intermediate_filepaths = _collect_intermediate_filepaths(
+                output_directory_path,
+                track_index)
+            _remove_intermediate_paths(intermediate_filepaths)
 
-    return output_srt_filepath
+        return output_srt_filepath
+    finally:
+        if progress_bar is not None:
+            progress_bar.finish()

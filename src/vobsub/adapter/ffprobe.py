@@ -5,6 +5,8 @@ import vobsub.adapter.subprocess_run
 
 FFPROBE_COMMAND = "ffprobe"
 
+MAX_SANE_VOB_VIDEO_DURATION_SECONDS = 7200.0
+
 
 def ensure_ffprobe_available():
     """Raise FileNotFoundError when ffprobe is not on PATH."""
@@ -31,6 +33,78 @@ def run_show_streams_json(input_filepath):
         error_detail="ffprobe failed")
 
     return json.loads(completed.stdout)
+
+
+def _get_video_stream(show_streams_json):
+    """Return the first video stream object from show_streams_json."""
+
+    for stream in show_streams_json["streams"]:
+        if stream["codec_type"] == "video":
+            return stream
+
+    raise RuntimeError("ffprobe found no video stream")
+
+
+def _probe_vob_video_duration_seconds(input_filepath):
+    """Return probed video duration, or None when ffprobe reports an outlier."""
+
+    show_streams_json = run_show_streams_json(input_filepath)
+    video_stream = _get_video_stream(show_streams_json)
+    duration_seconds = float(video_stream["duration"])
+
+    if duration_seconds <= MAX_SANE_VOB_VIDEO_DURATION_SECONDS:
+        return duration_seconds
+
+    return None
+
+
+def _resolve_title_vob_durations(title_vob_filepaths, title_length_seconds):
+    """Return resolved playback durations for each title VOB."""
+
+    probed_durations = []
+    outlier_indices = []
+
+    for title_vob_filepath in title_vob_filepaths:
+        probed_duration_seconds = _probe_vob_video_duration_seconds(title_vob_filepath)
+        if probed_duration_seconds is None:
+            probed_durations.append(None)
+            outlier_indices.append(len(probed_durations) - 1)
+        else:
+            probed_durations.append(probed_duration_seconds)
+
+    if len(outlier_indices) == 1:
+        sane_duration_total_seconds = sum(
+            duration_seconds
+            for duration_seconds in probed_durations
+            if duration_seconds is not None)
+        residual_duration_seconds = title_length_seconds - sane_duration_total_seconds
+        probed_durations[outlier_indices[0]] = max(residual_duration_seconds, 0.0)
+
+    if None in probed_durations:
+        raise RuntimeError(
+            "could not resolve playback duration for title VOB files: {vob_filepaths}".format(
+                vob_filepaths=", ".join(title_vob_filepaths)))
+
+    return probed_durations
+
+
+def compute_title_vob_playback_offsets(title_vob_filepaths, title_length_seconds):
+    """Return playback start offsets in seconds for each title VOB filepath."""
+
+    title_vob_durations = _resolve_title_vob_durations(
+        title_vob_filepaths,
+        title_length_seconds)
+    playback_offsets = []
+    cumulative_duration_seconds = 0.0
+
+    for title_vob_filepath, title_vob_duration_seconds in zip(
+            title_vob_filepaths,
+            title_vob_durations):
+        playback_offsets.append((title_vob_filepath, cumulative_duration_seconds))
+        cumulative_duration_seconds = (
+            cumulative_duration_seconds + title_vob_duration_seconds)
+
+    return playback_offsets
 
 
 def _dvd_stream_id_matches(stream_id_text, dvd_stream_id):

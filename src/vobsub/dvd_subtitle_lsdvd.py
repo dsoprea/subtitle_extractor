@@ -11,6 +11,9 @@ _SUBTITLE_LINE_PATTERN = re.compile(
     r"^\s*Subtitle:\s+(\d+),\s+Language:\s+(\w+)\s+-\s+([^,]+),\s+"
     r"Content:\s+([^,]+),\s+Stream id:\s+(0x[0-9a-fA-F]+),")
 
+_TITLE_LENGTH_PATTERN = re.compile(
+    r"Length:\s+(\d+):(\d+):(\d+)\.(\d+)")
+
 
 def ensure_lsdvd_available():
     """Raise FileNotFoundError when lsdvd is not on PATH."""
@@ -36,6 +39,55 @@ def run_lsdvd_extended(disc_root, title_number):
         error_detail="lsdvd failed")
 
     return completed.stdout
+
+
+def run_lsdvd_title(disc_root, title_number):
+    """Return stdout from lsdvd -t title_number disc_root."""
+
+    ensure_lsdvd_available()
+
+    command_arguments = [
+        LSDVD_COMMAND,
+        "-t",
+        str(title_number),
+        disc_root,
+    ]
+
+    completed = vobsub.adapter.subprocess_run.run_command_checked(
+        command_arguments,
+        error_detail="lsdvd failed")
+
+    return completed.stdout
+
+
+def parse_title_length_seconds(lsdvd_output):
+    """Parse lsdvd title length into seconds."""
+
+    for line in lsdvd_output.splitlines():
+        match = _TITLE_LENGTH_PATTERN.search(line)
+        if match is None:
+            continue
+
+        hours = int(match.group(1))
+        minutes = int(match.group(2))
+        seconds = int(match.group(3))
+        centiseconds = int(match.group(4))
+
+        return (
+            hours * 3600
+            + minutes * 60
+            + seconds
+            + centiseconds / 100.0)
+
+    raise RuntimeError("lsdvd output did not include a title length")
+
+
+def get_title_length_seconds(disc_root, title_number):
+    """Return DVD title length in seconds from lsdvd."""
+
+    lsdvd_output = run_lsdvd_title(disc_root, title_number)
+
+    return parse_title_length_seconds(lsdvd_output)
 
 
 def _parse_dvd_stream_id_hex(dvd_stream_id_hex):

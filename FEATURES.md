@@ -27,7 +27,7 @@ Not accepted: pre-muxed `.mkv` as primary input.
    - **DVD folder** (`VIDEO_TS/`) — `lsdvd -x` on the main title (subpicture streams are not visible on the first title VOB via mkvmerge alone)
    - **Blu-ray folder / ISO** — `mkvmerge --identify`
 2. Subtitle-only temp MKV for the selected track:
-   - **DVD folder** — per-VOB `ffmpeg` subtitle extract, merged with `mkvmerge` when the stream spans multiple VOBs
+   - **DVD folder** — per-VOB `ffmpeg` subtitle extract by DVD stream id, OCR each segment, then merge SRT cues with title playback offsets (avoids corrupt VobSub MKV merges across VOB boundaries)
    - **Blu-ray / ISO** — `mkvmerge` subtitle-only mux
 3. `mkvextract` to materialize the payload
 4. Convert to SRT:

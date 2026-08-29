@@ -2,7 +2,12 @@ import os
 
 import vobsub.adapter.ffmpeg
 import vobsub.adapter.ffprobe
-import vobsub.adapter.mkvmerge
+import vobsub.adapter.mkvextract
+import vobsub.adapter.subtile_ocr
+import vobsub.cli_progress
+import vobsub.disc_input
+import vobsub.dvd_subtitle_lsdvd
+import vobsub.srt_timing
 
 
 def _list_title_vob_filepaths(disc_input):
@@ -14,22 +19,6 @@ def _list_title_vob_filepaths(disc_input):
     return title_vob_filepaths
 
 
-def _filter_vob_filepaths_with_dvd_subtitle_stream(
-        title_vob_filepaths,
-        dvd_stream_id):
-    """Return VOB filepaths that contain dvd_stream_id."""
-
-    matching_vob_filepaths = []
-
-    for vob_filepath in title_vob_filepaths:
-        if vobsub.adapter.ffprobe.vob_filepath_has_dvd_subtitle_stream(
-                vob_filepath,
-                dvd_stream_id):
-            matching_vob_filepaths.append(vob_filepath)
-
-    return matching_vob_filepaths
-
-
 def _build_segment_mkv_filepath(output_directory_path, segment_index):
     """Return temp segment MKV path for one VOB subtitle extract."""
 
@@ -39,64 +28,159 @@ def _build_segment_mkv_filepath(output_directory_path, segment_index):
             segment_index=segment_index))
 
 
-def _merge_segment_mkv_filepaths(segment_mkv_filepaths, output_mkv_filepath):
-    """Merge segment MKVs into output_mkv_filepath."""
+def _build_segment_extract_prefix(output_directory_path, segment_index):
+    """Return mkvextract output prefix for one VOB segment."""
 
-    if len(segment_mkv_filepaths) == 0:
-        raise RuntimeError("no DVD subtitle segments to merge")
-
-    if len(segment_mkv_filepaths) == 1:
-        os.replace(segment_mkv_filepaths[0], output_mkv_filepath)
-
-        return
-
-    first_segment_mkv_filepath = segment_mkv_filepaths[0]
-    append_segment_mkv_filepaths = segment_mkv_filepaths[1:]
-
-    vobsub.adapter.mkvmerge.run_mux_append_sources(
-        first_segment_mkv_filepath,
-        output_mkv_filepath,
-        append_segment_mkv_filepaths)
+    return os.path.join(
+        output_directory_path,
+        "vobsub_extract_{segment_index}".format(segment_index=segment_index))
 
 
-def build_dvd_subtitle_temp_mkv(
+def _build_segment_srt_filepath(output_directory_path, segment_index):
+    """Return temp SRT path for one VOB segment."""
+
+    return os.path.join(
+        output_directory_path,
+        ".vobsub_segment_{segment_index}.srt".format(
+            segment_index=segment_index))
+
+
+def _build_shifted_segment_srt_filepath(output_directory_path, segment_index):
+    """Return offset-adjusted temp SRT path for one VOB segment."""
+
+    return os.path.join(
+        output_directory_path,
+        ".vobsub_segment_shifted_{segment_index}.srt".format(
+            segment_index=segment_index))
+
+
+def _remove_file_if_present(filepath):
+    """Remove filepath when it exists."""
+
+    if os.path.isfile(filepath):
+        os.remove(filepath)
+
+
+def _collect_segment_intermediate_filepaths(
+        output_directory_path,
+        segment_index):
+    """Return intermediate paths for one segment extraction."""
+
+    extract_prefix = _build_segment_extract_prefix(
+        output_directory_path,
+        segment_index)
+
+    return [
+        _build_segment_mkv_filepath(output_directory_path, segment_index),
+        "{extract_prefix}.idx".format(extract_prefix=extract_prefix),
+        "{extract_prefix}.sub".format(extract_prefix=extract_prefix),
+        _build_segment_srt_filepath(output_directory_path, segment_index),
+        _build_shifted_segment_srt_filepath(output_directory_path, segment_index),
+    ]
+
+
+def extract_dvd_subtitle_to_srt(
         disc_input,
         dvd_stream_id,
-        output_mkv_filepath):
-    """Mux one DVD subtitle stream from title VOBs into output_mkv_filepath."""
+        output_srt_filepath,
+        *,
+        tesseract_language,
+        keep_intermediate=False,
+        show_progress=True):
+    """OCR one DVD subtitle stream from title VOBs into output_srt_filepath."""
 
-    output_directory_path = os.path.dirname(output_mkv_filepath)
+    output_directory_path = os.path.dirname(output_srt_filepath)
     title_vob_filepaths = _list_title_vob_filepaths(disc_input)
-    matching_vob_filepaths = _filter_vob_filepaths_with_dvd_subtitle_stream(
+    main_title_number = vobsub.disc_input.discover_main_dvd_title_number(
+        disc_input.disc_root)
+    title_length_seconds = vobsub.dvd_subtitle_lsdvd.get_title_length_seconds(
+        disc_input.disc_root,
+        main_title_number)
+    playback_offsets = vobsub.adapter.ffprobe.compute_title_vob_playback_offsets(
         title_vob_filepaths,
-        dvd_stream_id)
+        title_length_seconds)
+    segment_entries = []
 
-    if len(matching_vob_filepaths) == 0:
+    for title_vob_filepath, playback_offset_seconds in playback_offsets:
+        if vobsub.adapter.ffprobe.vob_filepath_has_dvd_subtitle_stream(
+                title_vob_filepath,
+                dvd_stream_id):
+            segment_entries.append(
+                (title_vob_filepath, playback_offset_seconds))
+
+    if len(segment_entries) == 0:
         raise RuntimeError(
             "no title VOB files contain DVD subtitle stream id "
             "0x{stream_id:02x}".format(
                 stream_id=dvd_stream_id))
 
-    segment_mkv_filepaths = []
-    segment_index = 0
+    progress_bar = None
+
+    if show_progress:
+        progress_bar = vobsub.cli_progress.StderrProgressBar(
+            len(segment_entries) * 2 + 1)
+
+    shifted_segment_srt_filepaths = []
+    intermediate_filepaths = []
 
     try:
-        for vob_filepath in matching_vob_filepaths:
+        for segment_index, (title_vob_filepath, playback_offset_seconds) in enumerate(
+                segment_entries):
             segment_mkv_filepath = _build_segment_mkv_filepath(
                 output_directory_path,
                 segment_index)
+            extract_prefix = _build_segment_extract_prefix(
+                output_directory_path,
+                segment_index)
+            segment_srt_filepath = _build_segment_srt_filepath(
+                output_directory_path,
+                segment_index)
+            shifted_segment_srt_filepath = _build_shifted_segment_srt_filepath(
+                output_directory_path,
+                segment_index)
+            intermediate_filepaths.extend(
+                _collect_segment_intermediate_filepaths(
+                    output_directory_path,
+                    segment_index))
+
+            vob_basename = os.path.basename(title_vob_filepath)
+            if progress_bar is not None:
+                progress_bar.advance(
+                    "extract {vob_basename}".format(vob_basename=vob_basename))
+
             vobsub.adapter.ffmpeg.run_extract_dvd_subtitle_stream(
-                vob_filepath,
+                title_vob_filepath,
                 dvd_stream_id,
                 segment_mkv_filepath)
-            segment_mkv_filepaths.append(segment_mkv_filepath)
-            segment_index = segment_index + 1
+            vobsub.adapter.mkvextract.run_extract_track(
+                segment_mkv_filepath,
+                0,
+                extract_prefix)
 
-        if os.path.isfile(output_mkv_filepath):
-            os.remove(output_mkv_filepath)
+            if progress_bar is not None:
+                progress_bar.advance(
+                    "OCR {vob_basename}".format(vob_basename=vob_basename))
 
-        _merge_segment_mkv_filepaths(segment_mkv_filepaths, output_mkv_filepath)
+            vobsub.adapter.subtile_ocr.run_subtile_ocr(
+                "{extract_prefix}.idx".format(extract_prefix=extract_prefix),
+                segment_srt_filepath,
+                tesseract_language)
+            vobsub.srt_timing.shift_srt_file_timestamps(
+                segment_srt_filepath,
+                playback_offset_seconds,
+                shifted_segment_srt_filepath)
+            shifted_segment_srt_filepaths.append(shifted_segment_srt_filepath)
+
+        if progress_bar is not None:
+            progress_bar.advance("merge SRT")
+
+        vobsub.srt_timing.merge_srt_files(
+            shifted_segment_srt_filepaths,
+            output_srt_filepath)
     finally:
-        for segment_mkv_filepath in segment_mkv_filepaths:
-            if os.path.isfile(segment_mkv_filepath):
-                os.remove(segment_mkv_filepath)
+        if progress_bar is not None:
+            progress_bar.finish()
+
+        if not keep_intermediate:
+            for intermediate_filepath in intermediate_filepaths:
+                _remove_file_if_present(intermediate_filepath)
