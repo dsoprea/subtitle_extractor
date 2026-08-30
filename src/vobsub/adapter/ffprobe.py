@@ -35,6 +35,7 @@ def run_show_streams_json(input_filepath, *, deep_vob_probe=False):
         ])
 
     command_arguments.extend([
+        "-show_format",
         "-show_streams",
         "-print_format",
         "json",
@@ -69,6 +70,12 @@ def _probe_vob_video_duration_seconds(input_filepath):
         return duration_seconds
 
     return None
+
+
+def get_vob_video_duration_seconds(input_filepath):
+    """Return standalone VOB video duration in seconds, or None when unknown."""
+
+    return _probe_vob_video_duration_seconds(input_filepath)
 
 
 def _resolve_title_vob_durations(title_vob_filepaths, title_length_seconds):
@@ -133,19 +140,15 @@ def _get_stream_start_time_seconds(stream):
 
 
 def get_dvd_subtitle_stream_video_sync_offset_seconds(input_filepath, dvd_stream_id):
-    """Return seconds to add to OCR SRT cues for standalone VOB video sync."""
+    """Return seconds to add to OCR SRT cues for standalone VOB playback sync."""
 
     show_streams_json = run_show_streams_json(
         input_filepath,
         deep_vob_probe=True)
-    video_start_time_seconds = None
+    format_start_time_seconds = float(show_streams_json["format"]["start_time"])
     subtitle_start_time_seconds = None
 
     for stream in show_streams_json["streams"]:
-        if stream["codec_type"] == "video" and video_start_time_seconds is None:
-            video_start_time_seconds = _get_stream_start_time_seconds(stream)
-            continue
-
         if stream["codec_type"] != "subtitle":
             continue
 
@@ -156,12 +159,10 @@ def get_dvd_subtitle_stream_video_sync_offset_seconds(input_filepath, dvd_stream
         subtitle_start_time_seconds = _get_stream_start_time_seconds(stream)
         break
 
-    if (
-            video_start_time_seconds is None
-            or subtitle_start_time_seconds is None):
+    if subtitle_start_time_seconds is None:
         return 0.0
 
-    return subtitle_start_time_seconds - video_start_time_seconds
+    return subtitle_start_time_seconds - format_start_time_seconds
 
 
 def find_subtitle_stream_index_for_dvd_stream_id(input_filepath, dvd_stream_id):

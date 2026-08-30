@@ -55,6 +55,15 @@ def _build_shifted_segment_srt_filepath(output_directory_path, segment_index):
             segment_index=segment_index))
 
 
+def _build_per_vob_repaired_segment_srt_filepath(output_directory_path, segment_index):
+    """Return temp SRT path for per-VOB OCR PTS repair before sync shift."""
+
+    return os.path.join(
+        output_directory_path,
+        ".vobsub_per_vob_repaired_{segment_index}.srt".format(
+            segment_index=segment_index))
+
+
 def _remove_file_if_present(filepath):
     """Remove filepath when it exists."""
 
@@ -136,8 +145,10 @@ def extract_dvd_subtitle_to_srt(
     progress_bar = None
 
     if show_progress:
+        progress_step_count = 2
+
         progress_bar = vobsub.cli_progress.StderrProgressBar(
-            len(segment_entries) * 2 + 1)
+            len(segment_entries) * progress_step_count + 1)
 
     shifted_segment_srt_filepaths = []
     intermediate_filepaths = []
@@ -194,14 +205,41 @@ def extract_dvd_subtitle_to_srt(
                 vob_subtitle_video_sync_offset_seconds)
 
             if per_vob_output_directory_path is not None:
+                per_vob_repaired_segment_srt_filepath = (
+                    _build_per_vob_repaired_segment_srt_filepath(
+                        output_directory_path,
+                        segment_index))
+                per_vob_trimmed_srt_filepath = os.path.join(
+                    output_directory_path,
+                    ".vobsub_per_vob_trimmed_{segment_index}.srt".format(
+                        segment_index=segment_index))
+                intermediate_filepaths.extend([
+                    per_vob_repaired_segment_srt_filepath,
+                    per_vob_trimmed_srt_filepath,
+                ])
+                vobsub.srt_timing.repair_srt_timestamp_discontinuities(
+                    segment_srt_filepath,
+                    per_vob_repaired_segment_srt_filepath,
+                    vobsub.srt_timing._MAX_SRT_CONTINUOUS_GAP_SECONDS)
                 vob_stem = os.path.splitext(os.path.basename(title_vob_filepath))[0]
                 per_vob_srt_filepath = os.path.join(
                     per_vob_output_directory_path,
                     "{vob_stem}.srt".format(vob_stem=vob_stem))
                 vobsub.srt_timing.shift_srt_file_timestamps(
-                    segment_srt_filepath,
+                    per_vob_repaired_segment_srt_filepath,
                     vob_subtitle_video_sync_offset_seconds,
                     per_vob_srt_filepath)
+                vob_video_duration_seconds = (
+                    vobsub.adapter.ffprobe.get_vob_video_duration_seconds(
+                        title_vob_filepath))
+                if vob_video_duration_seconds is not None:
+                    vobsub.srt_timing.trim_srt_file_to_playback_end(
+                        per_vob_srt_filepath,
+                        vob_video_duration_seconds,
+                        per_vob_trimmed_srt_filepath)
+                    os.replace(
+                        per_vob_trimmed_srt_filepath,
+                        per_vob_srt_filepath)
 
             vobsub.srt_timing.repair_srt_timestamp_discontinuities(
                 segment_srt_filepath,
