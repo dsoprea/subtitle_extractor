@@ -55,4 +55,4 @@ Language on `extract` must match the selected track (case-insensitive); mismatch
 - `--keep-intermediate`
 - `--ifo-filepath`
 - `--tesseract-lang`
-- `--output-path` — write per-VOB SRT files under `OUTPUT_PATH/per_vob` synced to standalone VOB playback via ffprobe subtitle/video `start_time` offset (DVD folder rips only; merged stdout SRT uses title playback offsets)
+- `--output-path` — write per-VOB SRT files under `OUTPUT_PATH/per_vob` synced to standalone VOB playback via ffprobe subtitle/video `start_time` offset (DVD folder rips only; merged stdout SRT uses title playback offsets); writes `OUTPUT_PATH/metadata.json` with `video_sync_shifts_by_vob` (title VOB filepath → sync shift seconds)

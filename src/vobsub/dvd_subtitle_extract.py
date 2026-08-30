@@ -1,3 +1,4 @@
+import json
 import os
 
 import vobsub.adapter.ffmpeg
@@ -59,6 +60,16 @@ def _remove_file_if_present(filepath):
 
     if os.path.isfile(filepath):
         os.remove(filepath)
+
+
+def _write_output_metadata_json(output_directory_path, metadata):
+    """Write derived extract parameters to OUTPUT_PATH/metadata.json."""
+
+    metadata_filepath = os.path.join(output_directory_path, "metadata.json")
+
+    with open(metadata_filepath, "w", encoding="utf-8") as handle:
+        json.dump(metadata, handle, indent=2, sort_keys=True)
+        handle.write("\n")
 
 
 def _collect_segment_intermediate_filepaths(
@@ -130,6 +141,7 @@ def extract_dvd_subtitle_to_srt(
 
     shifted_segment_srt_filepaths = []
     intermediate_filepaths = []
+    video_sync_shifts_by_vob = {}
 
     try:
         for segment_index, (title_vob_filepath, playback_offset_seconds) in enumerate(
@@ -174,11 +186,14 @@ def extract_dvd_subtitle_to_srt(
                 segment_srt_filepath,
                 tesseract_language)
 
+            vob_subtitle_video_sync_offset_seconds = (
+                vobsub.adapter.ffprobe.get_dvd_subtitle_stream_video_sync_offset_seconds(
+                    title_vob_filepath,
+                    dvd_stream_id))
+            video_sync_shifts_by_vob[title_vob_filepath] = float(
+                vob_subtitle_video_sync_offset_seconds)
+
             if per_vob_output_directory_path is not None:
-                vob_subtitle_video_sync_offset_seconds = (
-                    vobsub.adapter.ffprobe.get_dvd_subtitle_stream_video_sync_offset_seconds(
-                        title_vob_filepath,
-                        dvd_stream_id))
                 vob_stem = os.path.splitext(os.path.basename(title_vob_filepath))[0]
                 per_vob_srt_filepath = os.path.join(
                     per_vob_output_directory_path,
@@ -196,6 +211,13 @@ def extract_dvd_subtitle_to_srt(
                 playback_offset_seconds,
                 shifted_segment_srt_filepath)
             shifted_segment_srt_filepaths.append(shifted_segment_srt_filepath)
+
+        if per_vob_output_directory_path is not None:
+            _write_output_metadata_json(
+                os.path.dirname(per_vob_output_directory_path),
+                {
+                    "video_sync_shifts_by_vob": video_sync_shifts_by_vob,
+                })
 
         if progress_bar is not None:
             progress_bar.advance("merge SRT")

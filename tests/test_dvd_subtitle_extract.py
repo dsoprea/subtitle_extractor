@@ -1,3 +1,4 @@
+import json
 import os
 from unittest import mock
 
@@ -48,7 +49,8 @@ def test_extract_dvd_subtitle_to_srt_writes_per_vob_srt_with_video_sync_shift(
 
     disc_root = str(tmp_path / "dvd")
     output_directory_path = str(tmp_path / "work")
-    per_vob_output_directory_path = str(tmp_path / "output" / "per_vob")
+    output_path = str(tmp_path / "output")
+    per_vob_output_directory_path = os.path.join(output_path, "per_vob")
     os.makedirs(output_directory_path)
     first_vob_filepath = os.path.join(disc_root, "VIDEO_TS", "VTS_01_1.VOB")
     os.makedirs(os.path.dirname(first_vob_filepath))
@@ -87,6 +89,17 @@ def test_extract_dvd_subtitle_to_srt_writes_per_vob_srt_with_video_sync_shift(
 
     with open(per_vob_srt_filepath, encoding="utf-8") as handle:
         assert handle.read() == "shifted 39.139\n"
+
+    metadata_filepath = os.path.join(output_path, "metadata.json")
+
+    with open(metadata_filepath, encoding="utf-8") as handle:
+        metadata = json.load(handle)
+
+    assert metadata == {
+        "video_sync_shifts_by_vob": {
+            first_vob_filepath: 39.139,
+        },
+    }
 
     mock_get_dvd_subtitle_stream_video_sync_offset_seconds.assert_called_once_with(
         first_vob_filepath,
