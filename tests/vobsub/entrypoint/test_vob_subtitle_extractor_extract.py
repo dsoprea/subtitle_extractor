@@ -55,6 +55,52 @@ def test_extract_main_writes_srt_to_stdout(
     mock_rmtree.assert_called_once_with("/tmp/vobsub_extract_abc")
 
 
+@mock.patch("vobsub.entrypoint.extract.sys.stdout.flush")
+@mock.patch("vobsub.entrypoint.extract.sys.stdout", new_callable=io.StringIO)
+@mock.patch("vobsub.srt_timing.format_srt_cue_records_jsonl")
+@mock.patch("vobsub.srt_timing.load_srt_cue_records_from_filepath")
+@mock.patch("vobsub.entrypoint.extract.shutil.rmtree")
+@mock.patch(
+    "vobsub.entrypoint.extract.tempfile.mkdtemp",
+    return_value="/tmp/vobsub_extract_abc")
+@mock.patch("vobsub.extract_subtitle.extract_subtitle_track")
+def test_extract_main_writes_jsonl_to_stdout(
+        mock_extract_subtitle_track,
+        mock_mkdtemp,
+        mock_rmtree,
+        mock_load_srt_cue_records_from_filepath,
+        mock_format_srt_cue_records_jsonl,
+        mock_stdout,
+        mock_stdout_flush):
+    """extract --jsonl writes JSON Lines cue records to stdout."""
+
+    cue_records = [{
+        "cue_number": 1,
+        "start_second_absolute": 1.0,
+        "stop_second_absolute": 2.0,
+        "start_timestamp": "00:00:01,000",
+        "stop_timestamp": "00:00:02,000",
+        "text": "Hi",
+    }]
+    mock_extract_subtitle_track.return_value = "/tmp/vobsub_extract_abc/en_0.srt"
+    mock_load_srt_cue_records_from_filepath.return_value = cue_records
+    mock_format_srt_cue_records_jsonl.return_value = '{"cue_number": 1}\n'
+
+    exit_code = vobsub.entrypoint.extract.main([
+        "/path/to/disc",
+        "1",
+        "0",
+        "--jsonl",
+    ])
+
+    assert exit_code == 0
+    mock_load_srt_cue_records_from_filepath.assert_called_once_with(
+        "/tmp/vobsub_extract_abc/en_0.srt")
+    mock_format_srt_cue_records_jsonl.assert_called_once_with(cue_records)
+    assert mock_stdout.getvalue() == '{"cue_number": 1}\n'
+    mock_stdout_flush.assert_called_once()
+
+
 @mock.patch("vobsub.entrypoint.extract.sys.stderr", new_callable=io.StringIO)
 @mock.patch("vobsub.entrypoint.extract.sys.stdout", new_callable=io.StringIO)
 @mock.patch(

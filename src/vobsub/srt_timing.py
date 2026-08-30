@@ -1,3 +1,4 @@
+import json
 import re
 
 import vobsub.ass_to_srt
@@ -54,6 +55,36 @@ def _parse_srt_timing_line_to_seconds(timing_line):
     return start_seconds, end_seconds
 
 
+def _build_srt_cue_timing_fields(timing_line):
+    """Return timing field dict for one SubRip timing line."""
+
+    match = _SRT_TIMESTAMP_PATTERN.match(timing_line)
+    if match is None:
+        raise ValueError(
+            "invalid SRT timing line: {timing_line}".format(
+                timing_line=timing_line))
+
+    start_timestamp = "{hours:02d}:{minutes:02d}:{seconds:02d},{milliseconds:03d}".format(
+        hours=int(match.group(1)),
+        minutes=int(match.group(2)),
+        seconds=int(match.group(3)),
+        milliseconds=int(match.group(4)))
+    stop_timestamp = "{hours:02d}:{minutes:02d}:{seconds:02d},{milliseconds:03d}".format(
+        hours=int(match.group(5)),
+        minutes=int(match.group(6)),
+        seconds=int(match.group(7)),
+        milliseconds=int(match.group(8)))
+    start_second = _parse_srt_timestamp_to_seconds(start_timestamp)
+    stop_second = _parse_srt_timestamp_to_seconds(stop_timestamp)
+
+    return {
+        "start_second_absolute": start_second,
+        "stop_second_absolute": stop_second,
+        "start_timestamp": start_timestamp,
+        "stop_timestamp": stop_timestamp,
+    }
+
+
 def _format_srt_timing_line(start_seconds, end_seconds):
     """Return one SubRip timing line for start and end seconds."""
 
@@ -81,6 +112,41 @@ def _parse_srt_cue_records(input_lines):
         cue_records.append(cue_lines)
 
     return cue_records
+
+
+def load_srt_cue_records_from_filepath(srt_filepath):
+    """Return cue dicts with cue number, timing fields, and text from one SRT file."""
+
+    with open(srt_filepath, encoding="utf-8") as handle:
+        input_lines = handle.read().splitlines()
+
+    raw_cue_records = _parse_srt_cue_records(input_lines)
+    cue_records = []
+
+    for cue_lines in raw_cue_records:
+        cue_number = int(cue_lines[0])
+        timing_line = cue_lines[1]
+        text_lines = cue_lines[2:]
+        cue_record = {"cue_number": cue_number}
+        cue_record.update(_build_srt_cue_timing_fields(timing_line))
+        cue_record["text"] = "\n".join(text_lines)
+        cue_records.append(cue_record)
+
+    return cue_records
+
+
+def format_srt_cue_records_jsonl(cue_records):
+    """Return JSON Lines text for cue records."""
+
+    output_lines = []
+
+    for cue_record in cue_records:
+        output_lines.append(json.dumps(cue_record, ensure_ascii=False))
+
+    if len(output_lines) == 0:
+        return ""
+
+    return "\n".join(output_lines) + "\n"
 
 
 def _build_srt_output_lines(cue_records):

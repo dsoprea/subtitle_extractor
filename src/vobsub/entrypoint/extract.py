@@ -5,6 +5,7 @@ import tempfile
 
 import vobsub.config.entrypoint.vob_subtitle_extractor
 import vobsub.extract_subtitle
+import vobsub.srt_timing
 
 
 def build_argument_parser():
@@ -13,7 +14,7 @@ def build_argument_parser():
     parser = argparse.ArgumentParser(
         prog="{prog_name} extract".format(
             prog_name=vobsub.config.entrypoint.vob_subtitle_extractor.PROG_NAME),
-        description="Extract one subtitle track to SRT on stdout")
+        description="Extract one subtitle track to stdout as SubRip or JSON Lines")
 
     parser.add_argument(
         "disc_root",
@@ -40,12 +41,16 @@ def build_argument_parser():
     parser.add_argument(
         "--output-path",
         help="Write per-VOB shifted SRT files under OUTPUT_PATH/per_vob")
+    parser.add_argument(
+        "--jsonl",
+        action="store_true",
+        help="Write extracted cues as JSON Lines to stdout instead of SubRip text")
 
     return parser
 
 
 def main(argv=None):
-    """Extract one subtitle track and write SRT to stdout."""
+    """Extract one subtitle track and write SubRip or JSON Lines to stdout."""
 
     parser = build_argument_parser()
     if argv is None:
@@ -68,8 +73,14 @@ def main(argv=None):
             tesseract_language=arguments.tesseract_lang,
             output_path=arguments.output_path)
 
-        with open(output_srt_filepath, encoding="utf-8") as handle:
-            sys.stdout.write(handle.read())
+        if arguments.jsonl:
+            cue_records = vobsub.srt_timing.load_srt_cue_records_from_filepath(
+                output_srt_filepath)
+            jsonl_text = vobsub.srt_timing.format_srt_cue_records_jsonl(cue_records)
+            sys.stdout.write(jsonl_text)
+        else:
+            with open(output_srt_filepath, encoding="utf-8") as handle:
+                sys.stdout.write(handle.read())
 
         sys.stdout.flush()
 

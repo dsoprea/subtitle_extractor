@@ -156,3 +156,58 @@ def test_trim_srt_file_to_playback_end_drops_late_cues_and_clips_overlap(tmp_pat
     assert "02:01:34,000 --> 02:01:34,767" in output_text
     assert "Drop" not in output_text
     assert "02:03:09" not in output_text
+
+
+def test_load_srt_cue_records_from_filepath_parses_cues(tmp_path):
+    """load_srt_cue_records_from_filepath returns structured cue dicts."""
+
+    input_srt_filepath = str(tmp_path / "input.srt")
+
+    with open(input_srt_filepath, "w", encoding="utf-8") as handle:
+        handle.write(
+            "1\n"
+            "00:00:01,000 --> 00:00:02,000\n"
+            "Hello\n"
+            "\n"
+            "2\n"
+            "00:00:03,500 --> 00:00:04,250\n"
+            "Line one\n"
+            "Line two\n"
+            "\n")
+
+    cue_records = vobsub.srt_timing.load_srt_cue_records_from_filepath(
+        input_srt_filepath)
+
+    assert len(cue_records) == 2
+    assert cue_records[0] == {
+        "cue_number": 1,
+        "start_second_absolute": 1.0,
+        "stop_second_absolute": 2.0,
+        "start_timestamp": "00:00:01,000",
+        "stop_timestamp": "00:00:02,000",
+        "text": "Hello",
+    }
+    assert cue_records[1]["cue_number"] == 2
+    assert cue_records[1]["start_second_absolute"] == 3.5
+    assert cue_records[1]["stop_second_absolute"] == 4.25
+    assert cue_records[1]["text"] == "Line one\nLine two"
+
+
+def test_format_srt_cue_records_jsonl_writes_one_object_per_line():
+    """format_srt_cue_records_jsonl returns JSON Lines for cue records."""
+
+    jsonl_text = vobsub.srt_timing.format_srt_cue_records_jsonl([
+        {
+            "cue_number": 1,
+            "start_second_absolute": 1.0,
+            "stop_second_absolute": 2.0,
+            "start_timestamp": "00:00:01,000",
+            "stop_timestamp": "00:00:02,000",
+            "text": "Hello",
+        },
+    ])
+
+    assert jsonl_text == (
+        '{"cue_number": 1, "start_second_absolute": 1.0, "stop_second_absolute": 2.0, '
+        '"start_timestamp": "00:00:01,000", "stop_timestamp": "00:00:02,000", '
+        '"text": "Hello"}\n')
