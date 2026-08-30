@@ -22,6 +22,10 @@ def build_argument_parser():
         "title_number",
         type=int,
         help="DVD title number or Blu-ray playlist index (see list_titles)")
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Write JSON to stdout instead of a table")
 
     return parser
 
@@ -51,8 +55,13 @@ def main(argv=None):
         arguments.title_number)
 
     _write_selected_dvd_title_to_stderr(disc_input)
-    vobsub.subtitle_list_output.write_subtitle_stream_table_to_stdout(
-        subtitle_stream_records)
+
+    if arguments.json:
+        vobsub.subtitle_list_output.write_subtitle_stream_json_to_stdout(
+            subtitle_stream_records)
+    else:
+        vobsub.subtitle_list_output.write_subtitle_stream_table_to_stdout(
+            subtitle_stream_records)
 
     return 0
 

@@ -1,3 +1,4 @@
+import json
 import sys
 
 import tabulate
@@ -106,3 +107,38 @@ def write_subtitle_stream_table_to_stdout(subtitle_stream_records):
 
     sys.stdout.write(output_text)
     sys.stdout.write("\n\n")
+
+
+def _build_subtitle_stream_json_record(
+        subtitle_stream_record,
+        largest_track_index_set):
+    """Return one list_subtitles row as a JSON-serializable dict."""
+
+    return {
+        "track_index": subtitle_stream_record.track_index,
+        "language": subtitle_stream_record.language,
+        "kind": _format_subtitle_payload_kind(subtitle_stream_record.codec_kind),
+        "largest": subtitle_stream_record.track_index in largest_track_index_set,
+        "codec_id": subtitle_stream_record.codec_id,
+        "codec": subtitle_stream_record.codec,
+        "name": subtitle_stream_record.track_name,
+        "forced": subtitle_stream_record.forced_track,
+        "default": subtitle_stream_record.default_track,
+    }
+
+
+def write_subtitle_stream_json_to_stdout(subtitle_stream_records):
+    """Print subtitle stream records as a JSON array."""
+
+    largest_track_index_set = _build_largest_track_index_set(subtitle_stream_records)
+    json_records = []
+
+    for subtitle_stream_record in subtitle_stream_records:
+        json_records.append(
+            _build_subtitle_stream_json_record(
+                subtitle_stream_record,
+                largest_track_index_set))
+
+    output_text = json.dumps(json_records, indent=2, ensure_ascii=False)
+    sys.stdout.write(output_text)
+    sys.stdout.write("\n")

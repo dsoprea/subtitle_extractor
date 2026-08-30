@@ -18,6 +18,10 @@ def build_argument_parser():
     parser.add_argument(
         "disc_root",
         help="DVD rip directory or disc image filepath")
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Write JSON to stdout instead of a table")
 
     return parser
 
@@ -42,8 +46,13 @@ def main(argv=None):
 
     dvd_title_records = vobsub.dvd_subtitle_lsdvd.get_dvd_title_records(
         arguments.disc_root)
-    vobsub.dvd_title_list_output.write_dvd_list_titles_table_to_stdout(
-        dvd_title_records)
+
+    if arguments.json:
+        vobsub.dvd_title_list_output.write_dvd_list_titles_json_to_stdout(
+            dvd_title_records)
+    else:
+        vobsub.dvd_title_list_output.write_dvd_list_titles_table_to_stdout(
+            dvd_title_records)
 
     return 0
 

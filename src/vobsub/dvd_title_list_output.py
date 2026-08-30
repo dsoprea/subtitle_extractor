@@ -1,3 +1,4 @@
+import json
 import sys
 
 import tabulate
@@ -102,4 +103,30 @@ def write_dvd_list_titles_table_to_stdout(dvd_title_records):
     sys.stdout.write("\n\n")
     sys.stdout.write(
         "Main feature: The title with the longest duration\n")
+    sys.stdout.write("\n")
+
+
+def _build_dvd_list_titles_json_record(dvd_title_record):
+    """Return one list_titles row as a JSON-serializable dict."""
+
+    return {
+        "title_number": dvd_title_record.title_number,
+        "duration": _format_length_label(dvd_title_record.length_seconds),
+        "chapters": dvd_title_record.chapter_count,
+        "resolution": _format_resolution_label(dvd_title_record),
+        "definition": _format_definition_label(dvd_title_record),
+        "main_feature": dvd_title_record.is_longest_track,
+    }
+
+
+def write_dvd_list_titles_json_to_stdout(dvd_title_records):
+    """Print DVD title records as a JSON array."""
+
+    json_records = []
+
+    for dvd_title_record in dvd_title_records:
+        json_records.append(_build_dvd_list_titles_json_record(dvd_title_record))
+
+    output_text = json.dumps(json_records, indent=2, ensure_ascii=False)
+    sys.stdout.write(output_text)
     sys.stdout.write("\n")

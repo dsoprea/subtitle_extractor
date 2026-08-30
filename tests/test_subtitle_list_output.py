@@ -1,4 +1,5 @@
 import io
+import json
 
 import vobsub.config.subtitle_stream
 import vobsub.subtitle_list_output
@@ -54,6 +55,36 @@ def test_write_subtitle_stream_table_includes_payload_kind(monkeypatch):
     assert "largest" in header_line
     assert "text" in output_text
     assert "bitmap" in output_text
+
+
+def test_write_subtitle_stream_json_includes_payload_kind(monkeypatch):
+    """Subtitle list JSON includes text vs bitmap kind and boolean flags."""
+
+    stdout_stream = io.StringIO()
+    monkeypatch.setattr(
+        vobsub.subtitle_list_output.sys,
+        "stdout",
+        stdout_stream)
+
+    vobsub.subtitle_list_output.write_subtitle_stream_json_to_stdout([
+        _build_subtitle_stream_record(
+            track_index=0,
+            language="en",
+            codec_kind=vobsub.config.subtitle_stream.CODEC_KIND_TEXT_UTF8),
+        _build_subtitle_stream_record(
+            track_index=1,
+            language="fr",
+            codec_kind=vobsub.config.subtitle_stream.CODEC_KIND_VOBSUB,
+            dvd_content_label=vobsub.config.subtitle_stream.DVD_CONTENT_LABEL_LARGE),
+    ])
+
+    json_records = json.loads(stdout_stream.getvalue())
+    assert json_records[0]["kind"] == "text"
+    assert json_records[0]["largest"] is True
+    assert json_records[1]["kind"] == "bitmap"
+    assert json_records[1]["largest"] is True
+    assert json_records[1]["forced"] is False
+    assert json_records[1]["default"] is False
 
 
 def test_build_largest_track_index_set_prefers_large_per_language():
