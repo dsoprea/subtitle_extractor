@@ -32,7 +32,7 @@ Not accepted: pre-muxed `.mkv` as primary input.
    - **DVD ISO** — `mkvmerge --identify` with `--title`
    - **Blu-ray folder / ISO** — `mkvmerge --identify` with `--playlist`
 2. Subtitle-only temp MKV for the selected track:
-   - **DVD folder** — per-VOB `ffmpeg` subtitle extract by DVD stream id, OCR each segment, then merge SRT cues with title playback offsets (avoids corrupt VobSub MKV merges across VOB boundaries)
+   - **DVD folder** — per-VOB `ffmpeg` subtitle extract by DVD stream id, OCR each segment, then merge SRT cues with title playback offsets (avoids corrupt VobSub MKV merges across VOB boundaries). `ffprobe`/`ffmpeg` use an enlarged analyze window on each VOB so subtitle streams that first appear mid-file (common on title `VTS_01_1.VOB`) are detected. Skips VOB segments that start at or after the lsdvd title length (post-title bonus material on the same chain). Trims merged cues to main-feature playback end: when the title ends with a short stub chapter, the preceding chapter is treated as end credits and subtitle cues from that chapter onward are dropped.
    - **Blu-ray / ISO** — `mkvmerge` subtitle-only mux
 3. `mkvextract` to materialize the payload
 4. Convert to SRT:

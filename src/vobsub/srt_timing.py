@@ -229,3 +229,39 @@ def merge_srt_files(input_srt_filepaths, output_srt_filepath):
         if len(output_lines) > 0:
             handle.write("\n".join(output_lines))
             handle.write("\n")
+
+
+def trim_srt_file_to_playback_end(
+        input_srt_filepath,
+        playback_end_seconds,
+        output_srt_filepath):
+    """Drop cues at or after playback_end_seconds and clip overlapping end times."""
+
+    cue_body_records = _load_cue_body_records(input_srt_filepath)
+    trimmed_cue_body_records = []
+
+    for start_seconds, end_seconds, cue_lines in cue_body_records:
+        if start_seconds >= playback_end_seconds:
+            continue
+
+        trimmed_end_seconds = min(end_seconds, playback_end_seconds)
+        trimmed_timing_line = _format_srt_timing_line(
+            start_seconds,
+            trimmed_end_seconds)
+        trimmed_cue_lines = [trimmed_timing_line]
+        trimmed_cue_lines.extend(cue_lines[1:])
+        trimmed_cue_body_records.append(
+            (start_seconds, trimmed_end_seconds, trimmed_cue_lines))
+
+    output_lines = []
+
+    for cue_index, cue_body_record in enumerate(trimmed_cue_body_records, start=1):
+        cue_lines = cue_body_record[2]
+        output_lines.append(str(cue_index))
+        output_lines.extend(cue_lines)
+        output_lines.append("")
+
+    with open(output_srt_filepath, "w", encoding="utf-8") as handle:
+        if len(output_lines) > 0:
+            handle.write("\n".join(output_lines))
+            handle.write("\n")

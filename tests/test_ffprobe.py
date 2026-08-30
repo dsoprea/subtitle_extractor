@@ -12,6 +12,24 @@ SAMPLE_SHOW_STREAMS_JSON = {
 }
 
 
+@mock.patch("vobsub.adapter.subprocess_run.run_command_checked")
+def test_run_show_streams_json_deep_vob_probe_passes_analyzeduration(
+        mock_run_command_checked):
+    """Deep VOB probe asks ffprobe to scan past late-appearing DVD subtitle streams."""
+
+    mock_run_command_checked.return_value = mock.Mock(stdout='{"streams": []}')
+
+    vobsub.adapter.ffprobe.run_show_streams_json(
+        "/path/VTS_01_1.VOB",
+        deep_vob_probe=True)
+
+    command_arguments = mock_run_command_checked.call_args[0][0]
+
+    assert "-analyzeduration" in command_arguments
+    assert "100M" in command_arguments
+    assert "-probesize" in command_arguments
+
+
 @mock.patch("vobsub.adapter.ffprobe.run_show_streams_json")
 def test_find_subtitle_stream_index_for_dvd_stream_id(mock_run_show_streams_json):
     """DVD subtitle stream id maps to the ffprobe stream index."""
@@ -23,6 +41,9 @@ def test_find_subtitle_stream_index_for_dvd_stream_id(mock_run_show_streams_json
         0x20)
 
     assert stream_index == 11
+    mock_run_show_streams_json.assert_called_once_with(
+        "/path/to/title.vob",
+        deep_vob_probe=True)
 
 
 @mock.patch("vobsub.adapter.ffprobe.run_show_streams_json")

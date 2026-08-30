@@ -6,6 +6,8 @@ import vobsub.adapter.subprocess_run
 FFPROBE_COMMAND = "ffprobe"
 
 MAX_SANE_VOB_VIDEO_DURATION_SECONDS = 7200.0
+VOB_DEEP_PROBE_ANALYZE_DURATION = "100M"
+VOB_DEEP_PROBE_SIZE = "100M"
 
 
 def ensure_ffprobe_available():
@@ -14,7 +16,7 @@ def ensure_ffprobe_available():
     vobsub.adapter.subprocess_run.ensure_command_available(FFPROBE_COMMAND)
 
 
-def run_show_streams_json(input_filepath):
+def run_show_streams_json(input_filepath, *, deep_vob_probe=False):
     """Return parsed ffprobe -show_streams JSON for input_filepath."""
 
     ensure_ffprobe_available()
@@ -22,11 +24,22 @@ def run_show_streams_json(input_filepath):
     command_arguments = [
         FFPROBE_COMMAND,
         "-hide_banner",
+    ]
+
+    if deep_vob_probe:
+        command_arguments.extend([
+            "-analyzeduration",
+            VOB_DEEP_PROBE_ANALYZE_DURATION,
+            "-probesize",
+            VOB_DEEP_PROBE_SIZE,
+        ])
+
+    command_arguments.extend([
         "-show_streams",
         "-print_format",
         "json",
         input_filepath,
-    ]
+    ])
 
     completed = vobsub.adapter.subprocess_run.run_command_checked(
         command_arguments,
@@ -116,7 +129,9 @@ def _dvd_stream_id_matches(stream_id_text, dvd_stream_id):
 def find_subtitle_stream_index_for_dvd_stream_id(input_filepath, dvd_stream_id):
     """Return ffprobe stream index for dvd_stream_id, or None when absent."""
 
-    show_streams_json = run_show_streams_json(input_filepath)
+    show_streams_json = run_show_streams_json(
+        input_filepath,
+        deep_vob_probe=True)
 
     for stream in show_streams_json["streams"]:
         if stream["codec_type"] != "subtitle":
@@ -140,7 +155,9 @@ def vob_filepath_has_dvd_subtitle_stream(input_filepath, dvd_stream_id):
 def count_subtitle_streams(input_filepath):
     """Return the number of subtitle streams in input_filepath."""
 
-    show_streams_json = run_show_streams_json(input_filepath)
+    show_streams_json = run_show_streams_json(
+        input_filepath,
+        deep_vob_probe=True)
     subtitle_stream_count = 0
 
     for stream in show_streams_json["streams"]:

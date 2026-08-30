@@ -94,12 +94,19 @@ def extract_dvd_subtitle_to_srt(
     title_length_seconds = vobsub.dvd_subtitle_lsdvd.get_title_length_seconds(
         disc_input.disc_root,
         disc_input.title_number)
+    feature_subtitle_end_seconds = (
+        vobsub.dvd_subtitle_lsdvd.get_dvd_feature_subtitle_end_seconds(
+            disc_input.disc_root,
+            disc_input.title_number))
     playback_offsets = vobsub.adapter.ffprobe.compute_title_vob_playback_offsets(
         title_vob_filepaths,
         title_length_seconds)
     segment_entries = []
 
     for title_vob_filepath, playback_offset_seconds in playback_offsets:
+        if playback_offset_seconds >= title_length_seconds:
+            continue
+
         if vobsub.adapter.ffprobe.vob_filepath_has_dvd_subtitle_stream(
                 title_vob_filepath,
                 dvd_stream_id):
@@ -175,8 +182,17 @@ def extract_dvd_subtitle_to_srt(
         if progress_bar is not None:
             progress_bar.advance("merge SRT")
 
+        merged_srt_filepath = os.path.join(
+            output_directory_path,
+            ".vobsub_merged.srt")
+        intermediate_filepaths.append(merged_srt_filepath)
+
         vobsub.srt_timing.merge_srt_files(
             shifted_segment_srt_filepaths,
+            merged_srt_filepath)
+        vobsub.srt_timing.trim_srt_file_to_playback_end(
+            merged_srt_filepath,
+            feature_subtitle_end_seconds,
             output_srt_filepath)
     finally:
         if progress_bar is not None:

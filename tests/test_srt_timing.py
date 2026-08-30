@@ -121,3 +121,38 @@ def test_merge_srt_files_sorts_cues_by_start_time(tmp_path):
         output_text = handle.read()
 
     assert output_text.index("Earlier segment cue") < output_text.index("Late segment cue")
+
+
+def test_trim_srt_file_to_playback_end_drops_late_cues_and_clips_overlap(tmp_path):
+    """trim_srt_file_to_playback_end removes post-feature cues and clips ends."""
+
+    input_srt_filepath = str(tmp_path / "input.srt")
+    output_srt_filepath = str(tmp_path / "trimmed.srt")
+
+    with open(input_srt_filepath, "w", encoding="utf-8") as handle:
+        handle.write(
+            "1\n"
+            "02:00:07,984 --> 02:00:09,414\n"
+            "Keep\n"
+            "\n"
+            "2\n"
+            "02:01:34,000 --> 02:01:36,000\n"
+            "Clip end\n"
+            "\n"
+            "3\n"
+            "02:03:09,000 --> 02:03:10,000\n"
+            "Drop\n"
+            "\n")
+
+    vobsub.srt_timing.trim_srt_file_to_playback_end(
+        input_srt_filepath,
+        7294.767,
+        output_srt_filepath)
+
+    with open(output_srt_filepath, encoding="utf-8") as handle:
+        output_text = handle.read()
+
+    assert "Keep" in output_text
+    assert "02:01:34,000 --> 02:01:34,767" in output_text
+    assert "Drop" not in output_text
+    assert "02:03:09" not in output_text

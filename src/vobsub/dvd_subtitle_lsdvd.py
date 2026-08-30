@@ -15,6 +15,11 @@ _SUBTITLE_LINE_PATTERN = re.compile(
 _TITLE_LENGTH_PATTERN = re.compile(
     r"Length:\s+(\d+):(\d+):(\d+)\.(\d+)")
 
+_CHAPTER_LENGTH_PATTERN = re.compile(
+    r"^\s*Chapter:\s+\d+,\s+Length:\s+(\d+):(\d+):(\d+)\.(\d+)")
+
+_TRAILING_STUB_CHAPTER_MAX_SECONDS = 2.0
+
 
 _TITLE_SUMMARY_LINE_PATTERN = re.compile(
     r"^Title:\s+(\d+),\s+Length:\s+(\d+):(\d+):(\d+)\.(\d+)\s+"
@@ -175,14 +180,14 @@ def parse_dvd_title_records(lsdvd_output):
             hours = int(title_match.group(2))
             minutes = int(title_match.group(3))
             seconds = int(title_match.group(4))
-            centiseconds = int(title_match.group(5))
+            milliseconds_text = title_match.group(5)
             chapter_count = int(title_match.group(6))
             subpicture_count = int(title_match.group(7))
-            length_seconds = (
-                hours * 3600
-                + minutes * 60
-                + seconds
-                + centiseconds / 100.0)
+            length_seconds = _parse_duration_fields_to_seconds(
+                hours,
+                minutes,
+                seconds,
+                milliseconds_text)
             is_longest_track = title_number == longest_dvd_title_number
 
             dvd_title_records.append(
@@ -250,13 +255,13 @@ def parse_title_length_seconds(lsdvd_output):
         hours = int(match.group(1))
         minutes = int(match.group(2))
         seconds = int(match.group(3))
-        centiseconds = int(match.group(4))
+        milliseconds_text = match.group(4)
 
-        return (
-            hours * 3600
-            + minutes * 60
-            + seconds
-            + centiseconds / 100.0)
+        return _parse_duration_fields_to_seconds(
+            hours,
+            minutes,
+            seconds,
+            milliseconds_text)
 
     raise RuntimeError("lsdvd output did not include a title length")
 
@@ -267,6 +272,83 @@ def get_title_length_seconds(disc_root, title_number):
     lsdvd_output = run_lsdvd_title(disc_root, title_number)
 
     return parse_title_length_seconds(lsdvd_output)
+
+
+def _parse_duration_fields_to_seconds(
+        hours_text,
+        minutes_text,
+        seconds_text,
+        milliseconds_text):
+    """Return one lsdvd HH:MM:SS.mmm duration as seconds."""
+
+    return (
+        int(hours_text) * 3600
+        + int(minutes_text) * 60
+        + int(seconds_text)
+        + int(milliseconds_text) / 1000.0)
+
+
+def parse_chapter_lengths_seconds_from_lsdvd_output(lsdvd_output):
+    """Return chapter lengths in seconds from lsdvd -t -x text output."""
+
+    chapter_lengths_seconds = []
+
+    for line in lsdvd_output.splitlines():
+        match = _CHAPTER_LENGTH_PATTERN.match(line)
+        if match is None:
+            continue
+
+        chapter_lengths_seconds.append(
+            _parse_duration_fields_to_seconds(
+                match.group(1),
+                match.group(2),
+                match.group(3),
+                match.group(4)))
+
+    return chapter_lengths_seconds
+
+
+def compute_dvd_feature_subtitle_end_seconds(
+        chapter_lengths_seconds,
+        title_length_seconds):
+    """Return main-feature subtitle end time, trimming credits and post-title tails."""
+
+    chapter_lengths = list(chapter_lengths_seconds)
+    stripped_trailing_stub_chapter = False
+
+    while (
+            len(chapter_lengths) > 0
+            and chapter_lengths[-1] <= _TRAILING_STUB_CHAPTER_MAX_SECONDS):
+        chapter_lengths.pop()
+        stripped_trailing_stub_chapter = True
+
+    if stripped_trailing_stub_chapter and len(chapter_lengths) > 1:
+        chapter_lengths.pop()
+
+    if len(chapter_lengths) == 0:
+        return title_length_seconds
+
+    feature_subtitle_end_seconds = sum(chapter_lengths)
+
+    if (
+            feature_subtitle_end_seconds <= 0.0
+            or feature_subtitle_end_seconds > title_length_seconds):
+        return title_length_seconds
+
+    return feature_subtitle_end_seconds
+
+
+def get_dvd_feature_subtitle_end_seconds(disc_root, title_number):
+    """Return lsdvd-based end time for main-feature subtitle cues on one DVD title."""
+
+    lsdvd_output = run_lsdvd_extended(disc_root, title_number)
+    title_length_seconds = parse_title_length_seconds(lsdvd_output)
+    chapter_lengths_seconds = parse_chapter_lengths_seconds_from_lsdvd_output(
+        lsdvd_output)
+
+    return compute_dvd_feature_subtitle_end_seconds(
+        chapter_lengths_seconds,
+        title_length_seconds)
 
 
 def _parse_dvd_stream_id_hex(dvd_stream_id_hex):
