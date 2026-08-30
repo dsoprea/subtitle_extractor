@@ -27,6 +27,27 @@ Decoding the whole file also reveals them (`ffmpeg -i VTS_01_1.VOB …` logs `Ne
 
 **Do not assume:** “No subs in ffprobe” means “no subs on disc.” Check deep probe or full demux before skipping a VOB segment.
 
+## DVD VOB files with 1 MiB leading zero padding (`Invalid data found when processing input`)
+
+**Symptom:** `extract` fails immediately on `compute_title_vob_playback_offsets` with `ffprobe failed` / `Invalid data found when processing input` on `VTS_01_1.VOB` (or other title VOBs). `file(1)` reports `data`; `xxd` shows the first megabyte is all `0x00`; the first MPEG pack header (`00 00 01 ba`) appears at byte offset **1048576**.
+
+**Root cause:** Some DVD rips (sparse copies, certain tools) prepend a **1 MiB zero block** before the real MPEG-PS payload. `ffprobe` and `ffmpeg` open the file from byte 0, reject the padding as invalid, and exit before reaching the real stream — even with large `-probesize` / `-analyzeduration`.
+
+**How to verify:**
+
+```bash
+xxd VIDEO_TS/VTS_01_1.VOB | head
+python3 -c "d=open('VIDEO_TS/VTS_01_1.VOB','rb').read(2_000_000); print(d.find(bytes.fromhex('000001ba')))"
+
+# Fails
+ffprobe -hide_banner VIDEO_TS/VTS_01_1.VOB
+
+# Works when the zero block is skipped (example offset 1048576)
+tail -c +1048577 VIDEO_TS/VTS_01_1.VOB | ffprobe -hide_banner -f mpeg -i pipe:0
+```
+
+**Fix in this repo:** `vobsub.adapter.vob_input.find_mpeg_pack_start_byte_offset()` locates the first pack header; `resolve_ffmpeg_input_filepath()` writes a cached `dd` copy with the zero block removed when needed. `run_command_checked_with_vob_input()` runs `ffprobe`/`ffmpeg` on that trimmed file so demux matches a normal VOB.
+
 ## `lsdvd -t -Oj` empty stdout in Docker (JSONDecodeError on feature trim)
 
 **Symptom:** `extract` fails in the container with `json.decoder.JSONDecodeError: Expecting value: line 1 column 1` in `get_dvd_feature_subtitle_end_seconds` → `run_lsdvd_title_extended_json`.

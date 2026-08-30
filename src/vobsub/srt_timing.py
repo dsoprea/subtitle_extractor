@@ -93,22 +93,78 @@ def _format_srt_timing_line(start_seconds, end_seconds):
         end_timestamp=vobsub.ass_to_srt._format_srt_timestamp(end_seconds))
 
 
+def _line_is_srt_cue_number(line):
+    """Return True when line is a SubRip cue index."""
+
+    return line.strip().isdigit()
+
+
+def _line_is_srt_timing_line(line):
+    """Return True when line is a SubRip timing line."""
+
+    return _SRT_TIMESTAMP_PATTERN.match(line) is not None
+
+
+def _lines_start_new_srt_cue(input_lines, line_index):
+    """Return True when input_lines[line_index] begins a new SubRip cue."""
+
+    if line_index + 1 >= len(input_lines):
+        return False
+
+    return (
+        _line_is_srt_cue_number(input_lines[line_index])
+        and _line_is_srt_timing_line(input_lines[line_index + 1]))
+
+
 def _parse_srt_cue_records(input_lines):
     """Parse SubRip lines into cue records with timing and text lines."""
 
     cue_records = []
-    cue_lines = []
+    line_index = 0
+    line_count = len(input_lines)
 
-    for line in input_lines:
-        if line.strip() == "":
-            if len(cue_lines) > 0:
-                cue_records.append(cue_lines)
-                cue_lines = []
+    while line_index < line_count:
+        while line_index < line_count and input_lines[line_index].strip() == "":
+            line_index = line_index + 1
+
+        if line_index >= line_count:
+            break
+
+        if not _lines_start_new_srt_cue(input_lines, line_index):
+            line_index = line_index + 1
             continue
 
-        cue_lines.append(line)
+        cue_lines = [
+            input_lines[line_index],
+            input_lines[line_index + 1],
+        ]
+        line_index = line_index + 2
 
-    if len(cue_lines) > 0:
+        while line_index < line_count:
+            if input_lines[line_index].strip() == "":
+                peek_index = line_index + 1
+
+                while (
+                        peek_index < line_count
+                        and input_lines[peek_index].strip() == ""):
+                    peek_index = peek_index + 1
+
+                if peek_index >= line_count:
+                    break
+
+                if _lines_start_new_srt_cue(input_lines, peek_index):
+                    break
+
+                cue_lines.append(input_lines[line_index])
+                line_index = line_index + 1
+                continue
+
+            if _lines_start_new_srt_cue(input_lines, line_index):
+                break
+
+            cue_lines.append(input_lines[line_index])
+            line_index = line_index + 1
+
         cue_records.append(cue_lines)
 
     return cue_records
@@ -244,30 +300,19 @@ def shift_srt_file_timestamps(input_srt_filepath, offset_seconds, output_srt_fil
 def _load_cue_body_records(input_srt_filepath):
     """Return cue body records (start_seconds, end_seconds, body lines) from one SRT."""
 
-    cue_body_records = []
-    cue_lines = []
-
     with open(input_srt_filepath, encoding="utf-8") as handle:
         input_lines = handle.read().splitlines()
 
-    for line in input_lines:
-        if line.strip() == "":
-            if len(cue_lines) > 0:
-                start_seconds, end_seconds = _parse_srt_timing_line_to_seconds(cue_lines[0])
-                cue_body_records.append(
-                    (start_seconds, end_seconds, cue_lines))
-                cue_lines = []
-            continue
+    cue_records = _parse_srt_cue_records(input_lines)
+    cue_body_records = []
 
-        if len(cue_lines) == 0 and line.isdigit():
-            continue
-
-        cue_lines.append(line)
-
-    if len(cue_lines) > 0:
-        start_seconds, end_seconds = _parse_srt_timing_line_to_seconds(cue_lines[0])
+    for cue_lines in cue_records:
+        timing_line = cue_lines[1]
+        start_seconds, end_seconds = _parse_srt_timing_line_to_seconds(timing_line)
+        body_lines = [timing_line]
+        body_lines.extend(cue_lines[2:])
         cue_body_records.append(
-            (start_seconds, end_seconds, cue_lines))
+            (start_seconds, end_seconds, body_lines))
 
     return cue_body_records
 

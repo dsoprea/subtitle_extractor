@@ -1,6 +1,7 @@
 import json
 
 import vobsub.adapter.subprocess_run
+import vobsub.adapter.vob_input
 
 
 FFPROBE_COMMAND = "ffprobe"
@@ -39,11 +40,12 @@ def run_show_streams_json(input_filepath, *, deep_vob_probe=False):
         "-show_streams",
         "-print_format",
         "json",
-        input_filepath,
     ])
 
-    completed = vobsub.adapter.subprocess_run.run_command_checked(
+    completed = vobsub.adapter.vob_input.run_command_checked_with_vob_input(
         command_arguments,
+        input_filepath,
+        [],
         error_detail="ffprobe failed")
 
     return json.loads(completed.stdout)
@@ -59,17 +61,40 @@ def _get_video_stream(show_streams_json):
     raise RuntimeError("ffprobe found no video stream")
 
 
-def _probe_vob_video_duration_seconds(input_filepath):
-    """Return probed video duration, or None when ffprobe reports an outlier."""
+def _read_duration_seconds_from_show_streams_json(show_streams_json):
+    """Return video or container duration from ffprobe JSON, or None when absent."""
 
-    show_streams_json = run_show_streams_json(input_filepath)
-    video_stream = _get_video_stream(show_streams_json)
-    duration_seconds = float(video_stream["duration"])
+    for stream in show_streams_json["streams"]:
+        if stream["codec_type"] != "video":
+            continue
+
+        try:
+            duration_seconds = float(stream["duration"])
+        except KeyError:
+            break
+
+        if duration_seconds <= MAX_SANE_VOB_VIDEO_DURATION_SECONDS:
+            return duration_seconds
+
+        return None
+
+    try:
+        duration_seconds = float(show_streams_json["format"]["duration"])
+    except KeyError:
+        return None
 
     if duration_seconds <= MAX_SANE_VOB_VIDEO_DURATION_SECONDS:
         return duration_seconds
 
     return None
+
+
+def _probe_vob_video_duration_seconds(input_filepath):
+    """Return probed video duration, or None when ffprobe reports an outlier."""
+
+    show_streams_json = run_show_streams_json(input_filepath)
+
+    return _read_duration_seconds_from_show_streams_json(show_streams_json)
 
 
 def get_vob_video_duration_seconds(input_filepath):
@@ -82,28 +107,49 @@ def _resolve_title_vob_durations(title_vob_filepaths, title_length_seconds):
     """Return resolved playback durations for each title VOB."""
 
     probed_durations = []
-    outlier_indices = []
+    missing_indices = []
 
-    for title_vob_filepath in title_vob_filepaths:
+    for title_vob_index, title_vob_filepath in enumerate(title_vob_filepaths):
         probed_duration_seconds = _probe_vob_video_duration_seconds(title_vob_filepath)
         if probed_duration_seconds is None:
             probed_durations.append(None)
-            outlier_indices.append(len(probed_durations) - 1)
+            missing_indices.append(title_vob_index)
         else:
             probed_durations.append(probed_duration_seconds)
 
-    if len(outlier_indices) == 1:
-        sane_duration_total_seconds = sum(
-            duration_seconds
-            for duration_seconds in probed_durations
-            if duration_seconds is not None)
-        residual_duration_seconds = title_length_seconds - sane_duration_total_seconds
-        probed_durations[outlier_indices[0]] = max(residual_duration_seconds, 0.0)
+    if len(missing_indices) == 0:
+        return probed_durations
 
-    if None in probed_durations:
-        raise RuntimeError(
-            "could not resolve playback duration for title VOB files: {vob_filepaths}".format(
-                vob_filepaths=", ".join(title_vob_filepaths)))
+    sane_duration_total_seconds = sum(
+        duration_seconds
+        for duration_seconds in probed_durations
+        if duration_seconds is not None)
+    residual_duration_seconds = title_length_seconds - sane_duration_total_seconds
+    if residual_duration_seconds < 0.0:
+        residual_duration_seconds = 0.0
+
+    missing_payload_byte_lengths = []
+    for missing_index in missing_indices:
+        missing_payload_byte_lengths.append(
+            vobsub.adapter.vob_input.get_vob_payload_byte_length(
+                title_vob_filepaths[missing_index]))
+
+    total_missing_payload_byte_length = sum(missing_payload_byte_lengths)
+
+    for missing_index, payload_byte_length in zip(
+            missing_indices,
+            missing_payload_byte_lengths):
+        if total_missing_payload_byte_length > 0.0:
+            duration_share_seconds = (
+                residual_duration_seconds
+                * payload_byte_length
+                / total_missing_payload_byte_length)
+        else:
+            duration_share_seconds = (
+                residual_duration_seconds
+                / len(missing_indices))
+
+        probed_durations[missing_index] = max(duration_share_seconds, 0.0)
 
     return probed_durations
 

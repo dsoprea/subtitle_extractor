@@ -35,6 +35,36 @@ def test_repair_srt_timestamp_discontinuities_collapses_pts_jump(tmp_path):
     assert "25:52:" not in output_text
 
 
+def test_parse_srt_cue_records_keeps_blank_lines_inside_cue_text():
+    """Blank lines inside OCR cue text must not split one cue into several."""
+
+    cue_records = vobsub.srt_timing._parse_srt_cue_records([
+        "1",
+        "00:00:00,000 --> 00:00:04,390",
+        "It would be a pleasure",
+        "",
+        "to help madame with any",
+        "",
+        "of her shopping needs.",
+        "Doug.",
+        "",
+        "2",
+        "00:00:11,778 --> 00:00:13,478",
+        "Next cue",
+        "",
+    ])
+
+    assert len(cue_records) == 2
+    assert cue_records[0][2:] == [
+        "It would be a pleasure",
+        "",
+        "to help madame with any",
+        "",
+        "of her shopping needs.",
+        "Doug.",
+    ]
+
+
 def test_shift_srt_file_timestamps(tmp_path):
     """shift_srt_file_timestamps moves cue times by the requested offset."""
 

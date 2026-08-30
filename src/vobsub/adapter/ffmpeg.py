@@ -2,6 +2,7 @@ import os
 
 import vobsub.adapter.ffprobe
 import vobsub.adapter.subprocess_run
+import vobsub.adapter.vob_input
 
 
 FFMPEG_COMMAND = "ffmpeg"
@@ -36,7 +37,7 @@ def run_extract_dvd_subtitle_stream(
     stream_map = "0:{subtitle_stream_index}".format(
         subtitle_stream_index=subtitle_stream_index)
 
-    command_arguments = [
+    command_arguments_before_input = [
         FFMPEG_COMMAND,
         "-hide_banner",
         "-y",
@@ -44,8 +45,8 @@ def run_extract_dvd_subtitle_stream(
         vobsub.adapter.ffprobe.VOB_DEEP_PROBE_ANALYZE_DURATION,
         "-probesize",
         vobsub.adapter.ffprobe.VOB_DEEP_PROBE_SIZE,
-        "-i",
-        vob_filepath,
+    ]
+    command_arguments_after_input = [
         "-map",
         stream_map,
         "-c",
@@ -53,8 +54,10 @@ def run_extract_dvd_subtitle_stream(
         output_mkv_filepath,
     ]
 
-    vobsub.adapter.subprocess_run.run_command_checked(
-        command_arguments,
+    vobsub.adapter.vob_input.run_command_checked_with_vob_input(
+        command_arguments_before_input,
+        vob_filepath,
+        command_arguments_after_input,
         error_detail="ffmpeg DVD subtitle extract failed")
 
     if not os.path.isfile(output_mkv_filepath):
