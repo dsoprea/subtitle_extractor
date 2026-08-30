@@ -148,6 +148,19 @@ run_docker() {
   docker run --rm --pull never "$@"
 }
 
+show_container_subcommand_help() {
+  local SUBCOMMAND_NAME="$1"
+
+  run_docker \
+    "$IMAGE_TAG" \
+    "$SUBCOMMAND_NAME" \
+    -h
+}
+
+is_help_argument() {
+  [[ "$1" == "-h" || "$1" == "--help" ]]
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h | --help)
@@ -174,6 +187,11 @@ ensure_image_available
 
 case "$SUBCOMMAND" in
   titles)
+    if [[ $# -ge 1 ]] && is_help_argument "$1"; then
+      show_container_subcommand_help titles
+      exit 0
+    fi
+
     if [[ $# -lt 1 ]]; then
       die "usage: run.sh titles DISC_ROOT"
     fi
@@ -189,6 +207,11 @@ case "$SUBCOMMAND" in
     ;;
 
   list_titles)
+    if [[ $# -ge 1 ]] && is_help_argument "$1"; then
+      show_container_subcommand_help list_titles
+      exit 0
+    fi
+
     if [[ $# -lt 1 ]]; then
       die "usage: run.sh list_titles DISC_ROOT"
     fi
@@ -204,6 +227,11 @@ case "$SUBCOMMAND" in
     ;;
 
   list_subtitles)
+    if [[ $# -ge 1 ]] && is_help_argument "$1"; then
+      show_container_subcommand_help list_subtitles
+      exit 0
+    fi
+
     if [[ $# -lt 2 ]]; then
       die "usage: run.sh list_subtitles DISC_ROOT TITLE_NUMBER"
     fi
@@ -220,6 +248,11 @@ case "$SUBCOMMAND" in
     ;;
 
   extract)
+    if [[ $# -ge 1 ]] && is_help_argument "$1"; then
+      show_container_subcommand_help extract
+      exit 0
+    fi
+
     if [[ $# -lt 5 ]]; then
       die "usage: run.sh extract DISC_ROOT TITLE_NUMBER LANGUAGE TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]"
     fi
