@@ -79,15 +79,6 @@ def _collect_segment_intermediate_filepaths(
     ]
 
 
-def _build_per_vob_repaired_segment_srt_filepath(output_directory_path, segment_index):
-    """Return temp SRT path for per-VOB PTS repair before video sync shift."""
-
-    return os.path.join(
-        output_directory_path,
-        ".vobsub_per_vob_repaired_{segment_index}.srt".format(
-            segment_index=segment_index))
-
-
 def extract_dvd_subtitle_to_srt(
         disc_input,
         dvd_stream_id,
@@ -184,15 +175,6 @@ def extract_dvd_subtitle_to_srt(
                 tesseract_language)
 
             if per_vob_output_directory_path is not None:
-                per_vob_repaired_segment_srt_filepath = (
-                    _build_per_vob_repaired_segment_srt_filepath(
-                        output_directory_path,
-                        segment_index))
-                intermediate_filepaths.append(per_vob_repaired_segment_srt_filepath)
-                vobsub.srt_timing.repair_srt_timestamp_discontinuities(
-                    segment_srt_filepath,
-                    per_vob_repaired_segment_srt_filepath,
-                    vobsub.srt_timing._VOB_PER_VOB_MAX_CONTINUOUS_GAP_SECONDS)
                 vob_subtitle_video_sync_offset_seconds = (
                     vobsub.adapter.ffprobe.get_dvd_subtitle_stream_video_sync_offset_seconds(
                         title_vob_filepath,
@@ -202,7 +184,7 @@ def extract_dvd_subtitle_to_srt(
                     per_vob_output_directory_path,
                     "{vob_stem}.srt".format(vob_stem=vob_stem))
                 vobsub.srt_timing.shift_srt_file_timestamps(
-                    per_vob_repaired_segment_srt_filepath,
+                    segment_srt_filepath,
                     vob_subtitle_video_sync_offset_seconds,
                     per_vob_srt_filepath)
 

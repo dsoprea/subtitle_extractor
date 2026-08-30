@@ -7,7 +7,6 @@ _SRT_TIMESTAMP_PATTERN = re.compile(
     r"^(\d{2}):(\d{2}):(\d{2}),(\d{3}) --> (\d{2}):(\d{2}):(\d{2}),(\d{3})$")
 
 _MAX_SRT_CONTINUOUS_GAP_SECONDS = 3600.0
-_VOB_PER_VOB_MAX_CONTINUOUS_GAP_SECONDS = 60.0
 
 
 def _parse_srt_timestamp_to_seconds(timestamp_text):

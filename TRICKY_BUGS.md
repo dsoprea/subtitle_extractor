@@ -39,8 +39,8 @@ Decoding the whole file also reveals them (`ffmpeg -i VTS_01_1.VOB …` logs `Ne
 
 **Symptom:** `per_vob/VTS_01_1.srt` cues are tens of seconds early against `VTS_01_1.VOB` in a standalone player (VOB1 often ~39 s).
 
-**Cause:** VobSub OCR timestamps start at the first subtitle packet in the extracted stream (0-based). In many VOBs the DVD subtitle PES stream starts **after** the video stream (`ffprobe` `start_time` on `0x20` minus video `start_time` — e.g. VOB1 ≈ 39 s). Title-merge SRT uses separate title playback offsets; per-VOB files must add this **video-sync offset** per file. Mid-VOB PTS jumps (e.g. VOB7 bonus tail) also need tighter gap repair than the 1-hour title-merge threshold.
+**Cause:** VobSub OCR timestamps start at the first subtitle packet in the extracted stream (0-based). In many VOBs the DVD subtitle PES stream starts **after** the video stream (`ffprobe` `start_time` on `0x20` minus video `start_time` — e.g. VOB1 ≈ 39 s). Title-merge SRT uses separate title playback offsets; per-VOB files must add this **video-sync offset** per file.
 
-**Fix:** `per_vob/*.srt` is repaired from raw OCR with a 60 s max gap, then shifted by `get_dvd_subtitle_stream_video_sync_offset_seconds()` for that VOB. Merged stdout/title SRT is unchanged.
+**Fix:** `per_vob/*.srt` is raw OCR shifted by `get_dvd_subtitle_stream_video_sync_offset_seconds()` only — no PTS gap repair (collapsing idx gaps makes cues jump ahead vs a DVD player; e.g. VTS_01_4 ~2:00). Merged stdout/title SRT still uses title playback offsets plus 1-hour max-gap repair.
 
 
