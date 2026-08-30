@@ -14,6 +14,7 @@ SCRIPT_DIRECTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIRECTORY/.." && pwd)"
 BUILD_SCRIPT_FILEPATH="${SCRIPT_DIRECTORY}/build.sh"
 IMAGE_TAG="vob_subtitle_extractor:latest"
+EXTRACT_CONTAINER_OUTPUT_PATH="/tmp/output"
 
 usage_help() {
   cat <<'USAGE'
@@ -25,8 +26,11 @@ Usage:
 
 Bind-mount disc_root (read-only) using the same absolute host path inside the
 container. Extract writes SubRip to stdout inside the container; run.sh redirects
-that stream to OUTPUT_SRT_FILEPATH. Builds the Docker image on demand
-when it is missing or when project source is newer than the local image.
+that stream to OUTPUT_SRT_FILEPATH. Extract always receives
+--output-path /tmp/output inside the container. When run.sh gets --output-path
+HOST_DIR, it creates HOST_DIR (and HOST_DIR/per_vob) on the host and bind-mounts
+HOST_DIR to /tmp/output. Builds the Docker image on demand when it is missing or
+when project source is newer than the local image.
 
 Force a rebuild anytime: ./script/build.sh
 
@@ -127,6 +131,19 @@ resolve_output_srt_filepath() {
   echo "$(readlink -f "$OUTPUT_DIRECTORY_PATH")/$(basename "$OUTPUT_SRT_FILEPATH")"
 }
 
+ensure_output_directory_path() {
+  local OUTPUT_DIRECTORY_PATH="$1"
+
+  mkdir -p "$OUTPUT_DIRECTORY_PATH"
+  mkdir -p "${OUTPUT_DIRECTORY_PATH}/per_vob"
+
+  if [[ ! -d "$OUTPUT_DIRECTORY_PATH" ]]; then
+    die "output directory does not exist: ${OUTPUT_DIRECTORY_PATH}"
+  fi
+
+  readlink -f "$OUTPUT_DIRECTORY_PATH"
+}
+
 run_docker() {
   docker run --rm --pull never "$@"
 }
@@ -214,14 +231,48 @@ case "$SUBCOMMAND" in
     OUTPUT_SRT_FILEPATH="$(resolve_output_srt_filepath "$5")"
     shift 5
 
+    EXTRACT_HOST_OUTPUT_DIRECTORY_PATH=""
+    EXTRACT_DOCKER_VOLUME_ARGUMENTS=(-v "${DISC_ROOT}:${DISC_ROOT}:ro")
+    EXTRACT_CONTAINER_FLAGS=()
+
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --output-path)
+          if [[ $# -lt 2 ]]; then
+            die "--output-path requires a value"
+          fi
+          EXTRACT_HOST_OUTPUT_DIRECTORY_PATH="$(ensure_output_directory_path "$2")"
+          shift 2
+          ;;
+        *)
+          EXTRACT_CONTAINER_FLAGS+=("$1")
+          shift
+          ;;
+      esac
+    done
+
+    EXTRACT_CONTAINER_FLAGS+=(
+      "--output-path"
+      "$EXTRACT_CONTAINER_OUTPUT_PATH"
+    )
+
+    if [[ "$EXTRACT_HOST_OUTPUT_DIRECTORY_PATH" != "" ]]; then
+      EXTRACT_DOCKER_VOLUME_ARGUMENTS+=(
+        -v "${EXTRACT_HOST_OUTPUT_DIRECTORY_PATH}:${EXTRACT_CONTAINER_OUTPUT_PATH}"
+      )
+    fi
+
     run_docker \
-      -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
+      "${EXTRACT_DOCKER_VOLUME_ARGUMENTS[@]}" \
       "$IMAGE_TAG" \
       extract "$DISC_ROOT" "$TITLE_NUMBER" "$LANGUAGE" "$TRACK_INDEX" \
-      "$@" \
+      "${EXTRACT_CONTAINER_FLAGS[@]}" \
       > "$OUTPUT_SRT_FILEPATH"
 
     echo "wrote ${OUTPUT_SRT_FILEPATH}" >&2
+    if [[ "$EXTRACT_HOST_OUTPUT_DIRECTORY_PATH" != "" ]]; then
+      echo "wrote per-VOB SRT files under ${EXTRACT_HOST_OUTPUT_DIRECTORY_PATH}/per_vob" >&2
+    fi
     ;;
 
   *)

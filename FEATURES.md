@@ -8,7 +8,7 @@
 - **`./script/run.sh titles DISC_ROOT`** — build or rebuild the image when needed, then run `titles` with the disc bind-mounted read-only at the same absolute path.
 - **`./script/run.sh list_titles DISC_ROOT`** — build or rebuild when needed, then run `list_titles` with the disc bind-mounted read-only at the same absolute path.
 - **`./script/run.sh list_subtitles DISC_ROOT TITLE_NUMBER`** — build or rebuild when needed, then run `list_subtitles` with the disc bind-mounted read-only at the same absolute path. `run.sh` compares source mtimes to the local image and rebuilds automatically after code edits; run `./script/build.sh` to force a rebuild.
-- **`./script/run.sh extract DISC_ROOT TITLE_NUMBER LANGUAGE TRACK_INDEX OUTPUT_SRT_FILEPATH`** — build on demand if needed, then run `extract` with disc (ro) bind-mounted at the same absolute path. Redirects container stdout to `OUTPUT_SRT_FILEPATH`. Extract flags pass through after `OUTPUT_SRT_FILEPATH`.
+- **`./script/run.sh extract DISC_ROOT TITLE_NUMBER LANGUAGE TRACK_INDEX OUTPUT_SRT_FILEPATH`** — build on demand if needed, then run `extract` with disc (ro) bind-mounted at the same absolute path. Redirects container stdout to `OUTPUT_SRT_FILEPATH`. Always passes `--output-path /tmp/output` inside the container. With `run.sh … --output-path HOST_DIR`, creates `HOST_DIR` and `HOST_DIR/per_vob` on the host and bind-mounts `HOST_DIR` to `/tmp/output` so per-VOB SRT files land on the host. Other extract flags pass through after `OUTPUT_SRT_FILEPATH`.
 
 ## CLI
 
@@ -55,3 +55,4 @@ Language on `extract` must match the selected track (case-insensitive); mismatch
 - `--keep-intermediate`
 - `--ifo-filepath`
 - `--tesseract-lang`
+- `--output-path` — write per-VOB SRT files under `OUTPUT_PATH/per_vob` synced to standalone VOB playback via ffprobe subtitle/video `start_time` offset (DVD folder rips only; merged stdout SRT uses title playback offsets)

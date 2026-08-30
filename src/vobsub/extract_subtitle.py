@@ -306,10 +306,17 @@ def extract_subtitle_track(
         *,
         keep_intermediate=False,
         ifo_filepath=None,
-        tesseract_language=None):
+        tesseract_language=None,
+        output_path=None):
     """Extract one subtitle track to SRT under output_directory_path."""
 
     os.makedirs(output_directory_path, exist_ok=True)
+
+    per_vob_output_directory_path = None
+    if output_path is not None:
+        os.makedirs(output_path, exist_ok=True)
+        per_vob_output_directory_path = os.path.join(output_path, "per_vob")
+        os.makedirs(per_vob_output_directory_path, exist_ok=True)
 
     subtitle_stream_records, disc_input = load_subtitle_stream_records(
         disc_root,
@@ -353,7 +360,8 @@ def extract_subtitle_track(
                 output_srt_filepath,
                 tesseract_language=resolved_tesseract_language,
                 keep_intermediate=keep_intermediate,
-                show_progress=True)
+                show_progress=True,
+                per_vob_output_directory_path=per_vob_output_directory_path)
 
             return output_srt_filepath
 

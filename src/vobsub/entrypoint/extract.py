@@ -40,6 +40,9 @@ def build_argument_parser():
     parser.add_argument(
         "--tesseract-lang",
         help="Tesseract language code for subtile-ocr (default: derived from language)")
+    parser.add_argument(
+        "--output-path",
+        help="Write per-VOB shifted SRT files under OUTPUT_PATH/per_vob")
 
     return parser
 
@@ -66,7 +69,8 @@ def main(argv=None):
             arguments.track_index,
             keep_intermediate=arguments.keep_intermediate,
             ifo_filepath=arguments.ifo_filepath,
-            tesseract_language=arguments.tesseract_lang)
+            tesseract_language=arguments.tesseract_lang,
+            output_path=arguments.output_path)
 
         with open(output_srt_filepath, encoding="utf-8") as handle:
             sys.stdout.write(handle.read())

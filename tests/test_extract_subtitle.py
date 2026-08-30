@@ -158,7 +158,8 @@ def test_extract_vobsub_calls_subtile_ocr(
             *,
             tesseract_language,
             keep_intermediate=False,
-            show_progress=True):
+            show_progress=True,
+            per_vob_output_directory_path=None):
         with open(output_srt_filepath, "w", encoding="utf-8") as handle:
             handle.write("1\n00:00:01,000 --> 00:00:02,000\nOCR\n")
 
@@ -178,7 +179,50 @@ def test_extract_vobsub_calls_subtile_ocr(
         os.path.join(output_directory_path, "en_0.srt"),
         tesseract_language="eng",
         keep_intermediate=False,
-        show_progress=True)
+        show_progress=True,
+        per_vob_output_directory_path=None)
+
+
+@mock.patch("vobsub.dvd_subtitle_extract.extract_dvd_subtitle_to_srt")
+@mock.patch("vobsub.extract_subtitle.load_subtitle_stream_records")
+def test_extract_subtitle_track_creates_output_path_directories(
+        mock_load_subtitle_stream_records,
+        mock_extract_dvd_subtitle_to_srt,
+        tmp_path):
+    """output_path creates OUTPUT_PATH and OUTPUT_PATH/per_vob before DVD extract."""
+
+    disc_root = str(tmp_path / "dvd")
+    work_directory_path = str(tmp_path / "work")
+    output_path = str(tmp_path / "artifact")
+    os.makedirs(disc_root)
+    os.makedirs(work_directory_path)
+
+    dvd_disc_input = _build_dvd_disc_input(disc_root)
+    mock_load_subtitle_stream_records.return_value = (
+        [_build_vobsub_subtitle_stream_record()],
+        dvd_disc_input)
+    mock_extract_dvd_subtitle_to_srt.return_value = os.path.join(
+        work_directory_path,
+        "en_0.srt")
+
+    vobsub.extract_subtitle.extract_subtitle_track(
+        disc_root,
+        1,
+        work_directory_path,
+        "en",
+        0,
+        output_path=output_path)
+
+    assert os.path.isdir(output_path)
+    assert os.path.isdir(os.path.join(output_path, "per_vob"))
+    mock_extract_dvd_subtitle_to_srt.assert_called_once_with(
+        dvd_disc_input,
+        0x20,
+        os.path.join(work_directory_path, "en_0.srt"),
+        tesseract_language="eng",
+        keep_intermediate=False,
+        show_progress=True,
+        per_vob_output_directory_path=os.path.join(output_path, "per_vob"))
 
 
 @mock.patch("vobsub.adapter.pgsocr.run_pgsocr")

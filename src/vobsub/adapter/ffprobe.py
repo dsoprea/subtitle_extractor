@@ -126,6 +126,44 @@ def _dvd_stream_id_matches(stream_id_text, dvd_stream_id):
     return int(stream_id_text, 16) == dvd_stream_id
 
 
+def _get_stream_start_time_seconds(stream):
+    """Return ffprobe start_time for one stream object."""
+
+    return float(stream["start_time"])
+
+
+def get_dvd_subtitle_stream_video_sync_offset_seconds(input_filepath, dvd_stream_id):
+    """Return seconds to add to OCR SRT cues for standalone VOB video sync."""
+
+    show_streams_json = run_show_streams_json(
+        input_filepath,
+        deep_vob_probe=True)
+    video_start_time_seconds = None
+    subtitle_start_time_seconds = None
+
+    for stream in show_streams_json["streams"]:
+        if stream["codec_type"] == "video" and video_start_time_seconds is None:
+            video_start_time_seconds = _get_stream_start_time_seconds(stream)
+            continue
+
+        if stream["codec_type"] != "subtitle":
+            continue
+
+        stream_id_text = stream["id"]
+        if not _dvd_stream_id_matches(stream_id_text, dvd_stream_id):
+            continue
+
+        subtitle_start_time_seconds = _get_stream_start_time_seconds(stream)
+        break
+
+    if (
+            video_start_time_seconds is None
+            or subtitle_start_time_seconds is None):
+        return 0.0
+
+    return subtitle_start_time_seconds - video_start_time_seconds
+
+
 def find_subtitle_stream_index_for_dvd_stream_id(input_filepath, dvd_stream_id):
     """Return ffprobe stream index for dvd_stream_id, or None when absent."""
 

@@ -35,3 +35,12 @@ Decoding the whole file also reveals them (`ffmpeg -i VTS_01_1.VOB …` logs `Ne
 
 **Fix in this repo:** Chapter lengths for main-feature trim come from `lsdvd -t TITLE -x` text output (`Chapter: …, Length: …` lines), same as other title metadata paths.
 
+## Per-VOB SRT files use local VOB timestamps
+
+**Symptom:** `per_vob/VTS_01_1.srt` cues are tens of seconds early against `VTS_01_1.VOB` in a standalone player (VOB1 often ~39 s).
+
+**Cause:** VobSub OCR timestamps start at the first subtitle packet in the extracted stream (0-based). In many VOBs the DVD subtitle PES stream starts **after** the video stream (`ffprobe` `start_time` on `0x20` minus video `start_time` — e.g. VOB1 ≈ 39 s). Title-merge SRT uses separate title playback offsets; per-VOB files must add this **video-sync offset** per file. Mid-VOB PTS jumps (e.g. VOB7 bonus tail) also need tighter gap repair than the 1-hour title-merge threshold.
+
+**Fix:** `per_vob/*.srt` is repaired from raw OCR with a 60 s max gap, then shifted by `get_dvd_subtitle_stream_video_sync_offset_seconds()` for that VOB. Merged stdout/title SRT is unchanged.
+
+
