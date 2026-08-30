@@ -209,14 +209,8 @@ def extract_dvd_subtitle_to_srt(
                     _build_per_vob_repaired_segment_srt_filepath(
                         output_directory_path,
                         segment_index))
-                per_vob_trimmed_srt_filepath = os.path.join(
-                    output_directory_path,
-                    ".vobsub_per_vob_trimmed_{segment_index}.srt".format(
-                        segment_index=segment_index))
-                intermediate_filepaths.extend([
-                    per_vob_repaired_segment_srt_filepath,
-                    per_vob_trimmed_srt_filepath,
-                ])
+                intermediate_filepaths.append(
+                    per_vob_repaired_segment_srt_filepath)
                 vobsub.srt_timing.repair_srt_timestamp_discontinuities(
                     segment_srt_filepath,
                     per_vob_repaired_segment_srt_filepath,
@@ -236,9 +230,6 @@ def extract_dvd_subtitle_to_srt(
                     vobsub.srt_timing.trim_srt_file_to_playback_end(
                         per_vob_srt_filepath,
                         vob_video_duration_seconds,
-                        per_vob_trimmed_srt_filepath)
-                    os.replace(
-                        per_vob_trimmed_srt_filepath,
                         per_vob_srt_filepath)
 
             vobsub.srt_timing.repair_srt_timestamp_discontinuities(
