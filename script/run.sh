@@ -6,7 +6,7 @@
 #   run.sh titles DISC_ROOT
 #   run.sh list_titles DISC_ROOT
 #   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
-#   run.sh extract DISC_ROOT TITLE_NUMBER LANGUAGE TRACK_INDEX OUTPUT_SRT_FILEPATH [extract flags...]
+#   run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [extract flags...]
 
 set -euo pipefail
 
@@ -22,7 +22,7 @@ Usage:
   run.sh titles DISC_ROOT
   run.sh list_titles DISC_ROOT
   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
-  run.sh extract DISC_ROOT TITLE_NUMBER LANGUAGE TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]
+  run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]
 
 Bind-mount disc_root (read-only) using the same absolute host path inside the
 container. Extract writes SubRip to stdout inside the container; run.sh redirects
@@ -253,16 +253,15 @@ case "$SUBCOMMAND" in
       exit 0
     fi
 
-    if [[ $# -lt 5 ]]; then
-      die "usage: run.sh extract DISC_ROOT TITLE_NUMBER LANGUAGE TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]"
+    if [[ $# -lt 4 ]]; then
+      die "usage: run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]"
     fi
 
     DISC_ROOT="$(resolve_absolute_path "$1")"
     TITLE_NUMBER="$2"
-    LANGUAGE="$3"
-    TRACK_INDEX="$4"
-    OUTPUT_SRT_FILEPATH="$(resolve_output_srt_filepath "$5")"
-    shift 5
+    TRACK_INDEX="$3"
+    OUTPUT_SRT_FILEPATH="$(resolve_output_srt_filepath "$4")"
+    shift 4
 
     EXTRACT_HOST_OUTPUT_DIRECTORY_PATH=""
     EXTRACT_DOCKER_VOLUME_ARGUMENTS=(-v "${DISC_ROOT}:${DISC_ROOT}:ro")
@@ -298,7 +297,7 @@ case "$SUBCOMMAND" in
     run_docker \
       "${EXTRACT_DOCKER_VOLUME_ARGUMENTS[@]}" \
       "$IMAGE_TAG" \
-      extract "$DISC_ROOT" "$TITLE_NUMBER" "$LANGUAGE" "$TRACK_INDEX" \
+      extract "$DISC_ROOT" "$TITLE_NUMBER" "$TRACK_INDEX" \
       "${EXTRACT_CONTAINER_FLAGS[@]}" \
       > "$OUTPUT_SRT_FILEPATH"
 

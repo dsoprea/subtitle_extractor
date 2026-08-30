@@ -29,7 +29,6 @@ def test_extract_main_writes_srt_to_stdout(
     exit_code = vobsub.entrypoint.extract.main([
         "/path/to/disc",
         "1",
-        "en",
         "0",
         "--tesseract-lang",
         "eng",
@@ -43,7 +42,6 @@ def test_extract_main_writes_srt_to_stdout(
         "/path/to/disc",
         1,
         "/tmp/vobsub_extract_abc",
-        "en",
         0,
         keep_intermediate=False,
         ifo_filepath=None,
@@ -82,7 +80,6 @@ def test_extract_main_keeps_temp_work_directory_when_requested(
     exit_code = vobsub.entrypoint.extract.main([
         "/path/to/disc",
         "1",
-        "en",
         "0",
         "--keep-intermediate",
     ])
@@ -117,7 +114,6 @@ def test_extract_main_passes_output_path(
     exit_code = vobsub.entrypoint.extract.main([
         "/path/to/disc",
         "1",
-        "en",
         "0",
         "--output-path",
         "/path/to/output",
@@ -128,7 +124,6 @@ def test_extract_main_passes_output_path(
         "/path/to/disc",
         1,
         "/tmp/vobsub_extract_abc",
-        "en",
         0,
         keep_intermediate=False,
         ifo_filepath=None,

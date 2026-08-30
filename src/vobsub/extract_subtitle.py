@@ -38,29 +38,6 @@ def _resolve_pgsocr_language(language):
     return language
 
 
-def _languages_match(requested_language, track_language):
-    """Return True when requested and track languages match case-insensitively."""
-
-    return requested_language.lower() == track_language.lower()
-
-
-def _validate_track_selection(subtitle_stream_record, language, track_index):
-    """Raise ValueError when language or track_index do not match the record."""
-
-    if subtitle_stream_record.track_index != track_index:
-        raise ValueError(
-            "internal track index mismatch for track_index={track_index}".format(
-                track_index=track_index))
-
-    if not _languages_match(language, subtitle_stream_record.language):
-        raise ValueError(
-            "language mismatch for track_index={track_index}: requested "
-            "language={requested_language}, track language={track_language}".format(
-                track_index=track_index,
-                requested_language=language,
-                track_language=subtitle_stream_record.language))
-
-
 def _load_identify_json_with_bluray_iso_fallback(disc_input):
     """Run mkvmerge identify, retrying Blu-ray ISO when DVD ISO fails."""
 
@@ -301,7 +278,6 @@ def extract_subtitle_track(
         disc_root,
         title_number,
         output_directory_path,
-        language,
         track_index,
         *,
         keep_intermediate=False,
@@ -332,7 +308,7 @@ def extract_subtitle_track(
     subtitle_stream_record = vobsub.subtitle_stream.get_subtitle_stream_record_by_track_index(
         subtitle_stream_records,
         track_index)
-    _validate_track_selection(subtitle_stream_record, language, track_index)
+    language = subtitle_stream_record.language
 
     if ifo_filepath is None:
         ifo_filepath = vobsub.disc_input.discover_dvd_ifo_filepath(disc_input)

@@ -120,7 +120,6 @@ def test_extract_text_track_copies_srt(
         disc_root,
         1,
         output_directory_path,
-        "en",
         0)
 
     assert output_srt_filepath == os.path.join(output_directory_path, "en_0.srt")
@@ -169,7 +168,6 @@ def test_extract_vobsub_calls_subtile_ocr(
         disc_root,
         1,
         output_directory_path,
-        "en",
         0)
 
     assert os.path.isfile(output_srt_filepath)
@@ -209,7 +207,6 @@ def test_extract_subtitle_track_creates_output_path_directories(
         disc_root,
         1,
         work_directory_path,
-        "en",
         0,
         output_path=output_path)
 
@@ -290,34 +287,10 @@ def test_extract_pgs_calls_pgsocr(
         disc_root,
         1,
         output_directory_path,
-        "en",
         0)
 
     assert os.path.isfile(output_srt_filepath)
     mock_run_pgsocr.assert_called_once()
-
-
-@mock.patch("vobsub.extract_subtitle.load_subtitle_stream_records")
-def test_extract_rejects_language_mismatch(
-        mock_load_subtitle_stream_records,
-        tmp_path):
-    """extract fails when LANGUAGE does not match the selected track."""
-
-    disc_root = str(tmp_path / "dvd")
-    output_directory_path = str(tmp_path / "out")
-    os.makedirs(disc_root)
-
-    mock_load_subtitle_stream_records.return_value = (
-        [_build_utf8_subtitle_stream_record()],
-        _build_dvd_disc_input(disc_root))
-
-    with pytest.raises(ValueError, match="language mismatch"):
-        vobsub.extract_subtitle.extract_subtitle_track(
-            disc_root,
-            1,
-            output_directory_path,
-            "fr",
-            0)
 
 
 @mock.patch("vobsub.extract_subtitle.load_subtitle_stream_records")
@@ -339,5 +312,4 @@ def test_extract_rejects_track_index_out_of_range(
             disc_root,
             1,
             output_directory_path,
-            "en",
             3)

@@ -8,14 +8,14 @@
 - **`./script/run.sh titles DISC_ROOT`** — build or rebuild the image when needed, then run `titles` with the disc bind-mounted read-only at the same absolute path.
 - **`./script/run.sh list_titles DISC_ROOT`** — build or rebuild when needed, then run `list_titles` with the disc bind-mounted read-only at the same absolute path.
 - **`./script/run.sh list_subtitles DISC_ROOT TITLE_NUMBER`** — build or rebuild when needed, then run `list_subtitles` with the disc bind-mounted read-only at the same absolute path. `run.sh` compares source mtimes to the local image and rebuilds automatically after code edits; run `./script/build.sh` to force a rebuild.
-- **`./script/run.sh extract DISC_ROOT TITLE_NUMBER LANGUAGE TRACK_INDEX OUTPUT_SRT_FILEPATH`** — build on demand if needed, then run `extract` with disc (ro) bind-mounted at the same absolute path. Redirects container stdout to `OUTPUT_SRT_FILEPATH`. Always passes `--output-path /tmp/output` inside the container. With `run.sh … --output-path HOST_DIR`, creates `HOST_DIR` and `HOST_DIR/per_vob` on the host and bind-mounts `HOST_DIR` to `/tmp/output` so per-VOB SRT files land on the host. Other extract flags pass through after `OUTPUT_SRT_FILEPATH`.
+- **`./script/run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH`** — build on demand if needed, then run `extract` with disc (ro) bind-mounted at the same absolute path. Redirects container stdout to `OUTPUT_SRT_FILEPATH`. Always passes `--output-path /tmp/output` inside the container. With `run.sh … --output-path HOST_DIR`, creates `HOST_DIR` and `HOST_DIR/per_vob` on the host and bind-mounts `HOST_DIR` to `/tmp/output` so per-VOB SRT files land on the host. Other extract flags pass through after `OUTPUT_SRT_FILEPATH`.
 
 ## CLI
 
 - **`vob_subtitle_extractor titles DISC_ROOT`** — list DVD titles (`title_number`, length, subpicture count, `largest` flag for the longest title) via `lsdvd`; use the number with `list_subtitles` / `extract`.
 - **`vob_subtitle_extractor list_titles DISC_ROOT`** — list DVD titles with `title_number`, `duration`, `chapters`, `resolution` (e.g. `720x480`), `definition` (`NTSC` / `PAL`), and `main_feature` (`yes` on the longest title per lsdvd); use the number with `list_subtitles` / `extract`.
 - **`vob_subtitle_extractor list_subtitles DISC_ROOT TITLE_NUMBER`** — enumerate subtitle tracks for one DVD title or Blu-ray playlist; prints a table with subtitle-only `track_index` (0-based), language, `kind` (`text` or `bitmap`), `largest` (`yes` once per language for the preferred track — DVD Large over Normal/Undefined, else default flag, else lowest `track_index`), codec, name, forced, and default flags. For DVD folder rips, the selected title number is written to stderr before the table.
-- **`vob_subtitle_extractor extract DISC_ROOT TITLE_NUMBER LANGUAGE TRACK_INDEX`** — extract one track and write SubRip to stdout. `TITLE_NUMBER`, `LANGUAGE`, and `TRACK_INDEX` are required; `TRACK_INDEX` matches `list_subtitles` for the same `TITLE_NUMBER`, not the global mkvmerge stream id. Intermediate files use a system temp directory removed on exit unless `--keep-intermediate`.
+- **`vob_subtitle_extractor extract DISC_ROOT TITLE_NUMBER TRACK_INDEX`** — extract one track and write SubRip to stdout. `TITLE_NUMBER` and `TRACK_INDEX` are required; `TRACK_INDEX` matches `list_subtitles` for the same `TITLE_NUMBER`, not the global mkvmerge stream id. OCR language is taken from the selected track (use `--tesseract-lang` when the Tesseract code differs). Intermediate files use a system temp directory removed on exit unless `--keep-intermediate`.
 
 ## Supported input
 
@@ -41,7 +41,7 @@ Not accepted: pre-muxed `.mkv` as primary input.
    - VobSub — `subtile-ocr` + Tesseract
    - PGS — `pgsocr` (PaddleOCR)
 
-Language on `extract` must match the selected track (case-insensitive); mismatch fails with a clear error.
+Language for OCR and temp output filenames is read from the selected subtitle track.
 
 ## External dependencies
 

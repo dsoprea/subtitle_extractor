@@ -13,7 +13,7 @@ cd vob_subtitle_extractor
 ./script/run.sh titles /path/to/rip-or-disc.iso
 ./script/run.sh list_titles /path/to/rip-or-disc.iso
 ./script/run.sh list_subtitles /path/to/rip-or-disc.iso 1
-./script/run.sh extract /path/to/rip-or-disc.iso 1 en 0 subs.srt
+./script/run.sh extract /path/to/rip-or-disc.iso 1 0 subs.srt
 ```
 
 To rebuild manually:
@@ -57,7 +57,7 @@ vob_subtitle_extractor list_subtitles /path/to/rip-or-disc.iso 1
 Extract one track to stdout (redirect to a file if needed):
 
 ```bash
-vob_subtitle_extractor extract /path/to/rip-or-disc.iso 1 en 0 > subs.srt
+vob_subtitle_extractor extract /path/to/rip-or-disc.iso 1 0 > subs.srt
 ```
 
 Optional flags on `extract`:
@@ -102,5 +102,5 @@ With a real rip and tools installed (Docker or local):
 ```bash
 ./script/run.sh titles /path/to/VIDEO_TS_parent
 ./script/run.sh list_subtitles /path/to/VIDEO_TS_parent 1
-./script/run.sh extract /path/to/VIDEO_TS_parent 1 en 0 subs.srt
+./script/run.sh extract /path/to/VIDEO_TS_parent 1 0 subs.srt
 ```

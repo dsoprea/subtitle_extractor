@@ -23,9 +23,6 @@ def build_argument_parser():
         type=int,
         help="DVD title number or Blu-ray playlist index (see list_titles)")
     parser.add_argument(
-        "language",
-        help="Language tag for the selected subtitle track")
-    parser.add_argument(
         "track_index",
         type=int,
         help="Subtitle-only track index from list_subtitles (0-based)")
@@ -39,7 +36,7 @@ def build_argument_parser():
         help="DVD IFO filepath for VobSub palette (default: auto-discover)")
     parser.add_argument(
         "--tesseract-lang",
-        help="Tesseract language code for subtile-ocr (default: derived from language)")
+        help="Tesseract language code for subtile-ocr (default: derived from track language)")
     parser.add_argument(
         "--output-path",
         help="Write per-VOB shifted SRT files under OUTPUT_PATH/per_vob")
@@ -65,7 +62,6 @@ def main(argv=None):
             arguments.disc_root,
             arguments.title_number,
             work_directory_path,
-            arguments.language,
             arguments.track_index,
             keep_intermediate=arguments.keep_intermediate,
             ifo_filepath=arguments.ifo_filepath,
