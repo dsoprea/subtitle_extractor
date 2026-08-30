@@ -124,7 +124,7 @@ resolve_output_srt_filepath() {
     die "output directory does not exist: ${OUTPUT_DIRECTORY_PATH}"
   fi
 
-  readlink -f "$OUTPUT_DIRECTORY_PATH")/$(basename "$OUTPUT_SRT_FILEPATH")"
+  echo "$(readlink -f "$OUTPUT_DIRECTORY_PATH")/$(basename "$OUTPUT_SRT_FILEPATH")"
 }
 
 run_docker() {
