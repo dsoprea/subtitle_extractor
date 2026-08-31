@@ -223,14 +223,26 @@ def extract_dvd_subtitle_to_srt(
                     per_vob_repaired_segment_srt_filepath,
                     vob_subtitle_video_sync_offset_seconds,
                     per_vob_srt_filepath)
+                per_vob_playback_end_seconds = (
+                    feature_subtitle_end_seconds
+                    - playback_offset_seconds
+                    + vob_subtitle_video_sync_offset_seconds)
                 vob_video_duration_seconds = (
                     vobsub.adapter.ffprobe.get_vob_video_duration_seconds(
                         title_vob_filepath))
                 if vob_video_duration_seconds is not None:
-                    vobsub.srt_timing.trim_srt_file_to_playback_end(
-                        per_vob_srt_filepath,
-                        vob_video_duration_seconds,
-                        per_vob_srt_filepath)
+                    if per_vob_playback_end_seconds > vob_video_duration_seconds:
+                        per_vob_playback_end_seconds = vob_video_duration_seconds
+                if per_vob_playback_end_seconds < 0.0:
+                    per_vob_playback_end_seconds = 0.0
+                vobsub.srt_timing.trim_srt_file_to_playback_end(
+                    per_vob_srt_filepath,
+                    per_vob_playback_end_seconds,
+                    per_vob_srt_filepath)
+                if (
+                        os.path.isfile(per_vob_srt_filepath)
+                        and os.path.getsize(per_vob_srt_filepath) == 0):
+                    os.remove(per_vob_srt_filepath)
 
             vobsub.srt_timing.repair_srt_timestamp_discontinuities(
                 segment_srt_filepath,
