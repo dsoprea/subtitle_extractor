@@ -8,6 +8,7 @@
 #   run.sh list_chapters DISC_ROOT TITLE_NUMBER
 #   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
 #   run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [extract flags...]
+#   run.sh tags SRT_FILEPATH [tags flags...]
 
 set -euo pipefail
 
@@ -25,13 +26,16 @@ Usage:
   run.sh list_chapters DISC_ROOT TITLE_NUMBER
   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
   run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]
+  run.sh tags SRT_FILEPATH [flags...]
 
 Bind-mount disc_root (read-only) using the same absolute host path inside the
 container. Extract writes SubRip to stdout inside the container; run.sh redirects
 that stream to OUTPUT_SRT_FILEPATH. Extract always receives
 --output-path /tmp/output inside the container. When run.sh gets --output-path
 HOST_DIR, it creates HOST_DIR (and HOST_DIR/per_vob) on the host and bind-mounts
-HOST_DIR to /tmp/output. Builds the Docker image on demand when it is missing or
+HOST_DIR to /tmp/output. Tags bind-mounts the SRT filepath read-only; with
+--output-path HOST_DIR, creates HOST_DIR on the host and bind-mounts it so
+plain.txt lands on the host. Builds the Docker image on demand when it is missing or
 when project source is newer than the local image.
 
 Force a rebuild anytime: ./script/build.sh
@@ -169,7 +173,7 @@ while [[ $# -gt 0 ]]; do
       usage_help
       exit 0
       ;;
-    titles | list_titles | list_chapters | list_subtitles | extract)
+    titles | list_titles | list_chapters | list_subtitles | extract | tags)
       break
       ;;
     *)
@@ -330,7 +334,62 @@ case "$SUBCOMMAND" in
     fi
     ;;
 
+  tags)
+    if [[ $# -ge 1 ]] && is_help_argument "$1"; then
+      show_container_subcommand_help tags
+      exit 0
+    fi
+
+    if [[ $# -lt 1 ]]; then
+      die "usage: run.sh tags SRT_FILEPATH [flags...]"
+    fi
+
+    SRT_FILEPATH="$(resolve_absolute_path "$1")"
+    shift
+
+    TAGS_HOST_OUTPUT_DIRECTORY_PATH=""
+    TAGS_DOCKER_VOLUME_ARGUMENTS=(-v "${SRT_FILEPATH}:${SRT_FILEPATH}:ro")
+    TAGS_CONTAINER_FLAGS=()
+
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --output-path)
+          if [[ $# -lt 2 ]]; then
+            die "--output-path requires a value"
+          fi
+          mkdir -p "$2"
+          TAGS_HOST_OUTPUT_DIRECTORY_PATH="$(resolve_absolute_path "$2")"
+          shift 2
+          ;;
+        *)
+          TAGS_CONTAINER_FLAGS+=("$1")
+          shift
+          ;;
+      esac
+    done
+
+    if [[ "$TAGS_HOST_OUTPUT_DIRECTORY_PATH" != "" ]]; then
+      TAGS_DOCKER_VOLUME_ARGUMENTS+=(
+        -v "${TAGS_HOST_OUTPUT_DIRECTORY_PATH}:${TAGS_HOST_OUTPUT_DIRECTORY_PATH}"
+      )
+      TAGS_CONTAINER_FLAGS+=(
+        "--output-path"
+        "$TAGS_HOST_OUTPUT_DIRECTORY_PATH"
+      )
+    fi
+
+    run_docker \
+      "${TAGS_DOCKER_VOLUME_ARGUMENTS[@]}" \
+      "$IMAGE_TAG" \
+      tags "$SRT_FILEPATH" \
+      "${TAGS_CONTAINER_FLAGS[@]}"
+
+    if [[ "$TAGS_HOST_OUTPUT_DIRECTORY_PATH" != "" ]]; then
+      echo "wrote ${TAGS_HOST_OUTPUT_DIRECTORY_PATH}/plain.txt" >&2
+    fi
+    ;;
+
   *)
-    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list_titles, list_chapters, list_subtitles, or extract)"
+    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list_titles, list_chapters, list_subtitles, extract, or tags)"
     ;;
 esac

@@ -33,6 +33,6 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
 
 COPY ./ /app/
 
-RUN pip install --no-cache-dir --no-build-isolation -e .
+RUN pip install --no-cache-dir --no-build-isolation -e ".[tags]"
 
 ENTRYPOINT ["vob_subtitle_extractor"]
