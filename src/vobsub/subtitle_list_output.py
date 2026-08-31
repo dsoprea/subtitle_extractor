@@ -16,6 +16,15 @@ def _format_boolean_flag(value):
     return "no"
 
 
+def _format_dvd_content_label(dvd_content_label):
+    """Return lsdvd Content label for table/JSON output."""
+
+    if dvd_content_label is None:
+        return ""
+
+    return dvd_content_label
+
+
 def _format_subtitle_payload_kind(codec_kind):
     """Return text or bitmap for one subtitle codec kind."""
 
@@ -85,6 +94,7 @@ def write_subtitle_stream_table_to_stdout(subtitle_stream_records):
                 subtitle_stream_record.track_index in largest_track_index_set),
             subtitle_stream_record.codec_id,
             subtitle_stream_record.codec,
+            _format_dvd_content_label(subtitle_stream_record.dvd_content_label),
             subtitle_stream_record.track_name,
             _format_boolean_flag(subtitle_stream_record.forced_track),
             _format_boolean_flag(subtitle_stream_record.default_track),
@@ -99,6 +109,7 @@ def write_subtitle_stream_table_to_stdout(subtitle_stream_records):
             "largest",
             "codec_id",
             "codec",
+            "content",
             "name",
             "forced",
             "default",
@@ -121,6 +132,7 @@ def _build_subtitle_stream_json_record(
         "largest": subtitle_stream_record.track_index in largest_track_index_set,
         "codec_id": subtitle_stream_record.codec_id,
         "codec": subtitle_stream_record.codec,
+        "content": _format_dvd_content_label(subtitle_stream_record.dvd_content_label),
         "name": subtitle_stream_record.track_name,
         "forced": subtitle_stream_record.forced_track,
         "default": subtitle_stream_record.default_track,
