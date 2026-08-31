@@ -193,11 +193,11 @@ def _is_general_theme_tag(tag_text, proper_noun_tokens):
     return True
 
 
-def _merge_tag_score_pairs_by_chunk_frequency(
+def merge_keyphrase_score_pairs_by_chunk_frequency(
         tag_score_pairs_by_chunk,
         top_n,
         min_chunk_occurrences):
-    """Merge chunk tag lists, preferring terms that recur across chunks."""
+    """Merge chunk keyphrase lists, preferring terms that recur across chunks."""
 
     chunk_occurrence_count_by_tag = {}
     score_sum_by_tag = {}
@@ -243,7 +243,7 @@ def _merge_tag_score_pairs_by_chunk_frequency(
     return ranked_tag_score_pairs[:top_n]
 
 
-def _load_keybert_model():
+def load_keybert_model():
     """Return a KeyBERT model, raising a clear error when tags extras are missing."""
 
     try:
@@ -285,7 +285,7 @@ def extract_theme_tags_from_cue_records(
         filtered_candidate_terms,
         tagging_cue_texts)
 
-    keyword_model = _load_keybert_model()
+    keyword_model = load_keybert_model()
     tag_score_pairs_by_chunk = []
     internal_top_n = top_n * vobsub.config.subtitle_tags.INTERNAL_CANDIDATE_MULTIPLIER
 
@@ -305,7 +305,7 @@ def extract_theme_tags_from_cue_records(
     if len(document_chunks) < min_chunk_occurrences:
         min_chunk_occurrences = 1
 
-    merged_tag_score_pairs = _merge_tag_score_pairs_by_chunk_frequency(
+    merged_tag_score_pairs = merge_keyphrase_score_pairs_by_chunk_frequency(
         tag_score_pairs_by_chunk,
         top_n * vobsub.config.subtitle_tags.INTERNAL_CANDIDATE_MULTIPLIER,
         min_chunk_occurrences)

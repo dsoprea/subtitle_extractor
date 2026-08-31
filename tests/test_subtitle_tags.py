@@ -96,8 +96,8 @@ def test_build_candidate_terms_from_tagging_cue_texts_requires_recurring_terms()
     assert "autism" in candidate_terms
 
 
-def test_merge_tag_score_pairs_by_chunk_frequency_prefers_recurring_tags():
-    """_merge_tag_score_pairs_by_chunk_frequency ranks tags that appear in multiple chunks."""
+def test_merge_keyphrase_score_pairs_by_chunk_frequency_prefers_recurring_tags():
+    """merge_keyphrase_score_pairs_by_chunk_frequency ranks tags that appear in multiple chunks."""
 
     tag_score_pairs_by_chunk = [
         [("crime", 0.4), ("mobster", 0.9)],
@@ -106,7 +106,7 @@ def test_merge_tag_score_pairs_by_chunk_frequency_prefers_recurring_tags():
     ]
 
     merged_tag_score_pairs = \
-        vobsub.subtitle_tags._merge_tag_score_pairs_by_chunk_frequency(
+        vobsub.subtitle_tags.merge_keyphrase_score_pairs_by_chunk_frequency(
             tag_score_pairs_by_chunk,
             10,
             2)
@@ -117,7 +117,7 @@ def test_merge_tag_score_pairs_by_chunk_frequency_prefers_recurring_tags():
     assert "mobster" not in merged_tag_texts
 
 
-@mock.patch("vobsub.subtitle_tags._load_keybert_model")
+@mock.patch("vobsub.subtitle_tags.load_keybert_model")
 @mock.patch(
     "vobsub.subtitle_tags.build_candidate_terms_from_tagging_cue_texts",
     return_value=["crime", "family", "money"])
@@ -163,7 +163,7 @@ def test_extract_theme_tags_from_cue_records_returns_empty_for_no_cues():
 
 
 def test_load_keybert_model_raises_clear_import_error_when_missing():
-    """_load_keybert_model raises a clear error when keybert is not installed."""
+    """load_keybert_model raises a clear error when keybert is not installed."""
 
     real_import = builtins.__import__
 
@@ -175,4 +175,4 @@ def test_load_keybert_model_raises_clear_import_error_when_missing():
 
     with mock.patch("builtins.__import__", side_effect=import_except_keybert):
         with pytest.raises(ImportError, match='pip install -e ".\\[tags\\]"'):
-            vobsub.subtitle_tags._load_keybert_model()
+            vobsub.subtitle_tags.load_keybert_model()
