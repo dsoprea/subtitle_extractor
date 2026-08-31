@@ -5,6 +5,7 @@
 # Usage:
 #   run.sh titles DISC_ROOT
 #   run.sh list_titles DISC_ROOT
+#   run.sh list_chapters DISC_ROOT TITLE_NUMBER
 #   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
 #   run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [extract flags...]
 
@@ -21,6 +22,7 @@ usage_help() {
 Usage:
   run.sh titles DISC_ROOT
   run.sh list_titles DISC_ROOT
+  run.sh list_chapters DISC_ROOT TITLE_NUMBER
   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
   run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]
 
@@ -167,7 +169,7 @@ while [[ $# -gt 0 ]]; do
       usage_help
       exit 0
       ;;
-    titles | list_titles | list_subtitles | extract)
+    titles | list_titles | list_chapters | list_subtitles | extract)
       break
       ;;
     *)
@@ -223,6 +225,27 @@ case "$SUBCOMMAND" in
       -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
       "$IMAGE_TAG" \
       list_titles "$DISC_ROOT" \
+      "$@"
+    ;;
+
+  list_chapters)
+    if [[ $# -ge 1 ]] && is_help_argument "$1"; then
+      show_container_subcommand_help list_chapters
+      exit 0
+    fi
+
+    if [[ $# -lt 2 ]]; then
+      die "usage: run.sh list_chapters DISC_ROOT TITLE_NUMBER"
+    fi
+
+    DISC_ROOT="$(resolve_absolute_path "$1")"
+    TITLE_NUMBER="$2"
+    shift 2
+
+    run_docker \
+      -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
+      "$IMAGE_TAG" \
+      list_chapters "$DISC_ROOT" "$TITLE_NUMBER" \
       "$@"
     ;;
 
@@ -308,6 +331,6 @@ case "$SUBCOMMAND" in
     ;;
 
   *)
-    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list_titles, list_subtitles, or extract)"
+    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list_titles, list_chapters, list_subtitles, or extract)"
     ;;
 esac

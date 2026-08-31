@@ -170,3 +170,24 @@ def test_parse_chapter_lengths_seconds_from_lsdvd_output():
         pytest.approx(371.333, rel=1e-3),
         pytest.approx(0.5, rel=1e-3),
     ]
+
+
+def test_build_dvd_chapter_records_from_lsdvd_output():
+    """lsdvd -x chapter lines parse into numbered chapter records."""
+
+    lsdvd_output = (
+        "Title: 01, Length: 02:07:46.600 Chapters: 2, Cells: 2, Audio streams: 01, Subpictures: 01\n"
+        "\tChapter: 01, Length: 00:13:00.667, Start Cell: 01\n"
+        "\tChapter: 02, Length: 00:06:11.333, Start Cell: 02\n")
+
+    dvd_chapter_records = (
+        vobsub.dvd_subtitle_lsdvd.build_dvd_chapter_records_from_lsdvd_output(
+            lsdvd_output))
+
+    assert len(dvd_chapter_records) == 2
+    assert dvd_chapter_records[0].chapter_number == 1
+    assert dvd_chapter_records[0].length_seconds == pytest.approx(780.667, rel=1e-3)
+    assert dvd_chapter_records[0].start_offset_seconds == pytest.approx(0.0, rel=1e-3)
+    assert dvd_chapter_records[1].chapter_number == 2
+    assert dvd_chapter_records[1].length_seconds == pytest.approx(371.333, rel=1e-3)
+    assert dvd_chapter_records[1].start_offset_seconds == pytest.approx(780.667, rel=1e-3)

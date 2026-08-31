@@ -32,6 +32,15 @@ _VTS_VIDEO_LINE_PATTERN = re.compile(
     r"Width:\s+(\d+),\s+Height:\s+(\d+),")
 
 
+class DvdChapterRecord:
+    """One DVD chapter entry from lsdvd title extended output."""
+
+    def __init__(self, chapter_number, length_seconds, start_offset_seconds):
+        self.chapter_number = chapter_number
+        self.length_seconds = length_seconds
+        self.start_offset_seconds = start_offset_seconds
+
+
 class DvdTitleRecord:
     """One DVD title entry from lsdvd disc summary."""
 
@@ -306,6 +315,35 @@ def parse_chapter_lengths_seconds_from_lsdvd_output(lsdvd_output):
                 match.group(4)))
 
     return chapter_lengths_seconds
+
+
+def build_dvd_chapter_records_from_lsdvd_output(lsdvd_output):
+    """Parse lsdvd -t -x output into DVD chapter records."""
+
+    chapter_lengths_seconds = parse_chapter_lengths_seconds_from_lsdvd_output(
+        lsdvd_output)
+    dvd_chapter_records = []
+    chapter_number = 1
+    start_offset_seconds = 0.0
+
+    for length_seconds in chapter_lengths_seconds:
+        dvd_chapter_records.append(
+            DvdChapterRecord(
+                chapter_number=chapter_number,
+                length_seconds=length_seconds,
+                start_offset_seconds=start_offset_seconds))
+        start_offset_seconds = start_offset_seconds + length_seconds
+        chapter_number = chapter_number + 1
+
+    return dvd_chapter_records
+
+
+def get_dvd_chapter_records(disc_root, title_number):
+    """Return DVD chapter records for one title from lsdvd."""
+
+    lsdvd_output = run_lsdvd_extended(disc_root, title_number)
+
+    return build_dvd_chapter_records_from_lsdvd_output(lsdvd_output)
 
 
 def compute_dvd_feature_subtitle_end_seconds(
