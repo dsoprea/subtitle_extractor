@@ -17,6 +17,9 @@ dependencies = [
 tags = [
     "keybert>=0.8",
 ]
+profanity = [
+    "better-profanity>=0.7",
+]
 dev = [
     "pytest>=8.0",
 ]

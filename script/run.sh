@@ -10,6 +10,7 @@
 #   run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [extract flags...]
 #   run.sh tags SRT_FILEPATH [tags flags...]
 #   run.sh themes SRT_FILEPATH [themes flags...]
+#   run.sh profanity SRT_FILEPATH [profanity flags...]
 
 set -euo pipefail
 
@@ -29,6 +30,7 @@ Usage:
   run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]
   run.sh tags SRT_FILEPATH [flags...]
   run.sh themes SRT_FILEPATH [flags...]
+  run.sh profanity SRT_FILEPATH [flags...]
 
 Bind-mount disc_root (read-only) using the same absolute host path inside the
 container. Extract writes SubRip to stdout inside the container; run.sh redirects
@@ -37,7 +39,7 @@ that stream to OUTPUT_SRT_FILEPATH. Extract always receives
 HOST_DIR, it creates HOST_DIR (and HOST_DIR/per_vob) on the host and bind-mounts
 HOST_DIR to /tmp/output. Tags and themes bind-mount the SRT filepath read-only;
 with --output-path HOST_DIR, creates HOST_DIR on the host and bind-mounts it so
-plain.txt lands on the host. Builds the Docker image on demand when it is missing or
+plain.txt or profanity.jsonl lands on the host. Builds the Docker image on demand when it is missing or
 when project source is newer than the local image.
 
 Force a rebuild anytime: ./script/build.sh
@@ -175,7 +177,7 @@ while [[ $# -gt 0 ]]; do
       usage_help
       exit 0
       ;;
-    titles | list_titles | list_chapters | list_subtitles | extract | tags | themes)
+    titles | list_titles | list_chapters | list_subtitles | extract | tags | themes | profanity)
       break
       ;;
     *)
@@ -446,7 +448,62 @@ case "$SUBCOMMAND" in
     fi
     ;;
 
+  profanity)
+    if [[ $# -ge 1 ]] && is_help_argument "$1"; then
+      show_container_subcommand_help profanity
+      exit 0
+    fi
+
+    if [[ $# -lt 1 ]]; then
+      die "usage: run.sh profanity SRT_FILEPATH [flags...]"
+    fi
+
+    SRT_FILEPATH="$(resolve_absolute_path "$1")"
+    shift
+
+    PROFANITY_HOST_OUTPUT_DIRECTORY_PATH=""
+    PROFANITY_DOCKER_VOLUME_ARGUMENTS=(-v "${SRT_FILEPATH}:${SRT_FILEPATH}:ro")
+    PROFANITY_CONTAINER_FLAGS=()
+
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --output-path)
+          if [[ $# -lt 2 ]]; then
+            die "--output-path requires a value"
+          fi
+          mkdir -p "$2"
+          PROFANITY_HOST_OUTPUT_DIRECTORY_PATH="$(resolve_absolute_path "$2")"
+          shift 2
+          ;;
+        *)
+          PROFANITY_CONTAINER_FLAGS+=("$1")
+          shift
+          ;;
+      esac
+    done
+
+    if [[ "$PROFANITY_HOST_OUTPUT_DIRECTORY_PATH" != "" ]]; then
+      PROFANITY_DOCKER_VOLUME_ARGUMENTS+=(
+        -v "${PROFANITY_HOST_OUTPUT_DIRECTORY_PATH}:${PROFANITY_HOST_OUTPUT_DIRECTORY_PATH}"
+      )
+      PROFANITY_CONTAINER_FLAGS+=(
+        "--output-path"
+        "$PROFANITY_HOST_OUTPUT_DIRECTORY_PATH"
+      )
+    fi
+
+    run_docker \
+      "${PROFANITY_DOCKER_VOLUME_ARGUMENTS[@]}" \
+      "$IMAGE_TAG" \
+      profanity "$SRT_FILEPATH" \
+      "${PROFANITY_CONTAINER_FLAGS[@]}"
+
+    if [[ "$PROFANITY_HOST_OUTPUT_DIRECTORY_PATH" != "" ]]; then
+      echo "wrote ${PROFANITY_HOST_OUTPUT_DIRECTORY_PATH}/profanity.jsonl" >&2
+    fi
+    ;;
+
   *)
-    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list_titles, list_chapters, list_subtitles, extract, tags, or themes)"
+    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list_titles, list_chapters, list_subtitles, extract, tags, themes, or profanity)"
     ;;
 esac

@@ -6,6 +6,7 @@ import vobsub.entrypoint.extract
 import vobsub.entrypoint.list_chapters
 import vobsub.entrypoint.list_subtitles
 import vobsub.entrypoint.list_titles
+import vobsub.entrypoint.profanity
 import vobsub.entrypoint.tags
 import vobsub.entrypoint.themes
 import vobsub.entrypoint.titles
@@ -29,6 +30,8 @@ def build_subcommand_mains_by_name():
             vobsub.entrypoint.tags.main),
         vobsub.config.entrypoint.vob_subtitle_extractor.THEMES_SUBCOMMAND: (
             vobsub.entrypoint.themes.main),
+        vobsub.config.entrypoint.vob_subtitle_extractor.PROFANITY_SUBCOMMAND: (
+            vobsub.entrypoint.profanity.main),
     }
 
 
