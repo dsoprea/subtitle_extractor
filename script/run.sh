@@ -75,12 +75,15 @@ get_image_created_epoch() {
 }
 
 get_newest_project_source_epoch() {
+  # Hand-edited inputs only (not requirements.docker.txt — build.sh regenerates it every run).
   find \
-    "$PROJECT_ROOT/src" \
+    "$PROJECT_ROOT/src/vobsub" \
     "$PROJECT_ROOT/pyproject.toml" \
     "$PROJECT_ROOT/Dockerfile" \
     "$PROJECT_ROOT/script/build.sh" \
     -type f \
+    ! -path '*/__pycache__/*' \
+    ! -name '*.pyc' \
     -printf '%T@\n' \
     | sort -n \
     | tail -1
