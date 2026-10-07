@@ -1,10 +1,8 @@
 import argparse
 import sys
 
-import vobsub.config.disc_input
 import vobsub.config.entrypoint.vob_subtitle_extractor
-import vobsub.disc_input
-import vobsub.dvd_subtitle_lsdvd
+import vobsub.disc_title_list
 import vobsub.dvd_title_list_output
 
 
@@ -14,11 +12,11 @@ def build_argument_parser():
     parser = argparse.ArgumentParser(
         prog="{prog_name} titles".format(
             prog_name=vobsub.config.entrypoint.vob_subtitle_extractor.PROG_NAME),
-        description="List DVD titles on a rip or ISO")
+        description="List DVD titles or Blu-ray playlists on a rip or ISO")
 
     parser.add_argument(
         "disc_root",
-        help="DVD rip directory or disc image filepath")
+        help="DVD/Blu-ray rip directory or disc image filepath")
 
     return parser
 
@@ -32,19 +30,10 @@ def main(argv=None):
     else:
         arguments = parser.parse_args(argv)
 
-    disc_kind = vobsub.disc_input.detect_disc_kind(arguments.disc_root)
-
-    if disc_kind not in (
-            vobsub.config.disc_input.DISC_KIND_DVD_FOLDER,
-            vobsub.config.disc_input.DISC_KIND_DVD_ISO):
-        raise ValueError(
-            "titles requires a DVD folder or ISO, not {disc_kind}".format(
-                disc_kind=disc_kind))
-
-    dvd_title_records = vobsub.dvd_subtitle_lsdvd.get_dvd_title_records(
+    disc_title_records = vobsub.disc_title_list.load_disc_title_records(
         arguments.disc_root)
     vobsub.dvd_title_list_output.write_dvd_title_table_to_stdout(
-        dvd_title_records)
+        disc_title_records)
 
     return 0
 

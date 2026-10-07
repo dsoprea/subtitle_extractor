@@ -34,9 +34,15 @@ def _format_boolean_flag(value):
 def _format_resolution_label(dvd_title_record):
     """Return WxH resolution label for one DVD title."""
 
+    video_width = dvd_title_record.video_width
+    video_height = dvd_title_record.video_height
+
+    if video_width is None or video_height is None:
+        return ""
+
     return "{width}x{height}".format(
-        width=dvd_title_record.video_width,
-        height=dvd_title_record.video_height)
+        width=video_width,
+        height=video_height)
 
 
 def _format_definition_label(dvd_title_record):

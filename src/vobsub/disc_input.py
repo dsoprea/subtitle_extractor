@@ -286,9 +286,16 @@ def build_mkvmerge_title_selection_arguments(disc_input):
     if disc_input.disc_kind in (
             vobsub.config.disc_input.DISC_KIND_BLURAY_FOLDER,
             vobsub.config.disc_input.DISC_KIND_BLURAY_ISO):
+        if disc_input.title_number < 1:
+            raise ValueError(
+                "Blu-ray playlist index must be at least 1, not "
+                "{title_number}".format(title_number=disc_input.title_number))
+
+        mkvmerge_playlist_index = disc_input.title_number - 1
+
         return [
             "--playlist",
-            str(disc_input.title_number),
+            str(mkvmerge_playlist_index),
         ]
 
     return []

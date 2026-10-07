@@ -41,6 +41,20 @@ def test_classify_bluray_folder(tmp_path):
         disc_root=disc_root)
 
 
+def test_build_mkvmerge_title_selection_arguments_bluray_playlist_is_zero_based():
+    """Blu-ray playlist title_number 1 maps to mkvmerge playlist index 0."""
+
+    disc_input = vobsub.disc_input.DiscInput(
+        "/path/to/disc",
+        vobsub.config.disc_input.DISC_KIND_BLURAY_FOLDER,
+        "bluray:/path/to/disc",
+        title_number=1)
+    mkvmerge_title_selection_arguments = (
+        vobsub.disc_input.build_mkvmerge_title_selection_arguments(disc_input))
+
+    assert mkvmerge_title_selection_arguments == ["--playlist", "0"]
+
+
 def test_classify_dvd_iso(tmp_path):
     """ISO file is classified as dvd_iso."""
 

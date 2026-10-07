@@ -129,7 +129,7 @@ def test_extract_text_track_copies_srt(
         os.path.join(output_directory_path, ".vobsub_temp_0.mkv"),
         5,
         mkvmerge_append_sources=[],
-        mkvmerge_title_selection_arguments=["--playlist", "1"])
+        mkvmerge_title_selection_arguments=["--playlist", "0"])
 
 
 @mock.patch("vobsub.dvd_subtitle_extract.extract_dvd_subtitle_to_srt")
