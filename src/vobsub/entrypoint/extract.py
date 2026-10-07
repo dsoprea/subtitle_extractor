@@ -8,13 +8,41 @@ import vobsub.extract_subtitle
 import vobsub.srt_timing
 
 
+EXTRACT_DOCKER_HOST_OUTPUT_EPILOG = """
+Docker and host output
+----------------------
+SubRip (default) or JSON Lines (--jsonl) is written to stdout, not to a file
+argument. Inside a container, redirect stdout to a path on a bind-mounted
+directory so the subtitles file appears on the host, for example:
+
+  docker run --rm \\
+    -v /path/to/disc:/path/to/disc:ro \\
+    -v /path/to/out:/out \\
+    IMAGE \\
+    extract /path/to/disc 1 0 > /out/movie.srt
+
+From the host, script/run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX
+OUTPUT_SRT_FILEPATH does this redirect for you and bind-mounts disc_root at
+the same absolute path.
+
+Per-VOB SRT files (--output-path) are written under OUTPUT_PATH/per_vob inside
+the container. That directory must also be on a bind mount, for example
+-v /path/to/out:/out and --output-path /out. script/run.sh maps a host directory
+to /tmp/output when you pass --output-path HOST_DIR (per-VOB files land in
+HOST_DIR/per_vob).
+"""
+
+
 def build_argument_parser():
     """Build argparse for vob_subtitle_extractor extract."""
 
     parser = argparse.ArgumentParser(
         prog="{prog_name} extract".format(
             prog_name=vobsub.config.entrypoint.vob_subtitle_extractor.PROG_NAME),
-        description="Extract one subtitle track to stdout as SubRip or JSON Lines")
+        description=(
+            "Extract one subtitle track; write SubRip or JSON Lines to stdout"),
+        epilog=EXTRACT_DOCKER_HOST_OUTPUT_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
 
     parser.add_argument(
         "disc_root",
@@ -40,7 +68,10 @@ def build_argument_parser():
         help="Tesseract language code for subtile-ocr (default: derived from track language)")
     parser.add_argument(
         "--output-path",
-        help="Write per-VOB shifted SRT files under OUTPUT_PATH/per_vob")
+        metavar="OUTPUT_PATH",
+        help=(
+            "Write per-VOB shifted SRT files under OUTPUT_PATH/per_vob; in "
+            "Docker, OUTPUT_PATH must be on a bind-mounted directory"))
     parser.add_argument(
         "--jsonl",
         action="store_true",

@@ -4,6 +4,17 @@ from unittest import mock
 import vobsub.entrypoint.extract
 
 
+def test_extract_help_documents_docker_host_output():
+    """extract -h explains stdout redirect and bind mounts for container runs."""
+
+    argument_parser = vobsub.entrypoint.extract.build_argument_parser()
+    help_text = argument_parser.format_help()
+
+    assert "stdout" in help_text
+    assert "bind-mount" in help_text
+    assert "script/run.sh extract" in help_text
+
+
 @mock.patch("vobsub.entrypoint.extract.sys.stdout.flush")
 @mock.patch("vobsub.entrypoint.extract.sys.stdout", new_callable=io.StringIO)
 @mock.patch(

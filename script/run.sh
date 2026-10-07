@@ -48,6 +48,33 @@ Force a rebuild anytime: ./script/build.sh
 USAGE
 }
 
+extract_usage_help() {
+  cat <<'USAGE' >&2
+Usage:
+  run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]
+
+Arguments:
+  DISC_ROOT              DVD/Blu-ray rip directory or disc image (bind-mounted read-only)
+  TITLE_NUMBER           Title or playlist index from list_titles
+  TRACK_INDEX            Subtitle-only track index from list_subtitles (0-based)
+  OUTPUT_SRT_FILEPATH    Host path for the combined SubRip file (parent directory is created)
+
+run.sh runs extract inside Docker, bind-mounts DISC_ROOT at the same absolute path,
+and redirects container stdout to OUTPUT_SRT_FILEPATH on the host.
+
+Optional:
+  --output-path HOST_DIR   Bind-mount HOST_DIR to /tmp/output in the container; per-VOB
+                           SRT files are written under HOST_DIR/per_vob
+
+Other extract flags (--jsonl, --keep-intermediate, --tesseract-lang, etc.) are passed
+through to the container. Container extract help: ./script/run.sh extract -h
+
+Example:
+  ./script/run.sh extract /media/movie 1 3 ./movie.srt
+  ./script/run.sh extract /media/movie 1 3 ./movie.srt --output-path ./movie_out
+USAGE
+}
+
 die() {
   echo "error: $*" >&2
   exit 1
@@ -288,7 +315,8 @@ case "$SUBCOMMAND" in
     fi
 
     if [[ $# -lt 4 ]]; then
-      die "usage: run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]"
+      extract_usage_help
+      exit 1
     fi
 
     DISC_ROOT="$(resolve_absolute_path "$1")"
