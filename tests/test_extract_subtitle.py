@@ -95,7 +95,11 @@ def test_extract_text_track_copies_srt(
 
     disc_root = str(tmp_path / "bluray")
     output_directory_path = str(tmp_path / "out")
-    os.makedirs(disc_root)
+    playlist_directory_path = os.path.join(disc_root, "BDMV", "PLAYLIST")
+    os.makedirs(playlist_directory_path)
+    mpls_filepath = os.path.join(playlist_directory_path, "00000.mpls")
+    with open(mpls_filepath, "wb") as handle:
+        handle.write(b"")
     os.makedirs(output_directory_path)
 
     bluray_disc_input = vobsub.disc_input.DiscInput(
@@ -125,11 +129,11 @@ def test_extract_text_track_copies_srt(
     assert output_srt_filepath == os.path.join(output_directory_path, "en_0.srt")
     assert os.path.isfile(output_srt_filepath)
     mock_run_mux_subtitle_only.assert_called_once_with(
-        "bluray:{disc_root}".format(disc_root=disc_root),
+        mpls_filepath,
         os.path.join(output_directory_path, ".vobsub_temp_0.mkv"),
         5,
         mkvmerge_append_sources=[],
-        mkvmerge_title_selection_arguments=["--playlist", "0"])
+        mkvmerge_title_selection_arguments=[])
 
 
 @mock.patch("vobsub.dvd_subtitle_extract.extract_dvd_subtitle_to_srt")

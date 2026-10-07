@@ -41,18 +41,26 @@ def test_classify_bluray_folder(tmp_path):
         disc_root=disc_root)
 
 
-def test_build_mkvmerge_title_selection_arguments_bluray_playlist_is_zero_based():
-    """Blu-ray playlist title_number 1 maps to mkvmerge playlist index 0."""
+def test_build_mkvmerge_mux_invocation_bluray_folder_uses_mpls(tmp_path):
+    """Blu-ray mux uses MPLS filepath; mkvmerge no longer accepts --playlist."""
+
+    disc_root = str(tmp_path / "bluray")
+    playlist_directory_path = os.path.join(disc_root, "BDMV", "PLAYLIST")
+    os.makedirs(playlist_directory_path)
+    mpls_filepath = os.path.join(playlist_directory_path, "00000.mpls")
+    with open(mpls_filepath, "wb") as handle:
+        handle.write(b"")
 
     disc_input = vobsub.disc_input.DiscInput(
-        "/path/to/disc",
+        disc_root,
         vobsub.config.disc_input.DISC_KIND_BLURAY_FOLDER,
-        "bluray:/path/to/disc",
+        "bluray:{disc_root}".format(disc_root=disc_root),
         title_number=1)
-    mkvmerge_title_selection_arguments = (
-        vobsub.disc_input.build_mkvmerge_title_selection_arguments(disc_input))
+    mkvmerge_mux_source, mkvmerge_mux_prefix_arguments = (
+        vobsub.disc_input.build_mkvmerge_mux_invocation(disc_input))
 
-    assert mkvmerge_title_selection_arguments == ["--playlist", "0"]
+    assert mkvmerge_mux_source == mpls_filepath
+    assert mkvmerge_mux_prefix_arguments == []
 
 
 def test_classify_dvd_iso(tmp_path):

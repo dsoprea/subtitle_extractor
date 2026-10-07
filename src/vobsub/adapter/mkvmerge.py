@@ -92,11 +92,13 @@ def run_mux_subtitle_only(
 
     ensure_mkvmerge_available()
 
-    command_arguments = _build_mkvmerge_command_prefix(
-        mkvmerge_title_selection_arguments or [])
-    command_arguments.extend([
+    command_arguments = [
+        MKVMERGE_COMMAND,
         "-o",
         output_mkv_filepath,
+    ]
+    command_arguments.extend(mkvmerge_title_selection_arguments or [])
+    command_arguments.extend([
         "--no-video",
         "--no-audio",
         "--subtitle-tracks",

@@ -345,16 +345,16 @@ def extract_subtitle_track(
             _build_bluray_extract_progress_step_count())
 
         temp_mkv_filepath = _build_temp_mkv_filepath(output_directory_path, track_index)
-        mkvmerge_title_selection_arguments = (
-            vobsub.disc_input.build_mkvmerge_title_selection_arguments(disc_input))
+        mkvmerge_mux_source, mkvmerge_mux_prefix_arguments = (
+            vobsub.disc_input.build_mkvmerge_mux_invocation(disc_input))
 
         progress_bar.advance("mux subtitle track")
         vobsub.adapter.mkvmerge.run_mux_subtitle_only(
-            disc_input.mkvmerge_source,
+            mkvmerge_mux_source,
             temp_mkv_filepath,
             subtitle_stream_record.mkvmerge_track_id,
             mkvmerge_append_sources=disc_input.mkvmerge_append_sources,
-            mkvmerge_title_selection_arguments=mkvmerge_title_selection_arguments)
+            mkvmerge_title_selection_arguments=mkvmerge_mux_prefix_arguments)
         temp_mkv_track_id = _get_single_subtitle_track_id_from_mkv(temp_mkv_filepath)
         extract_prefix = _build_extract_prefix(output_directory_path, track_index)
 

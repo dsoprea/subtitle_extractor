@@ -303,8 +303,37 @@ def build_mkvmerge_identify_invocation(disc_input):
     return disc_input.mkvmerge_source, []
 
 
+def build_mkvmerge_mux_invocation(disc_input):
+    """Return mkvmerge input source and per-input options for subtitle mux.
+
+    mkvmerge no longer accepts --playlist; Blu-ray folder rips mux from the
+    MPLS filepath for the selected title_number (same ordering as list_titles).
+    """
+
+    if disc_input.disc_kind == vobsub.config.disc_input.DISC_KIND_BLURAY_FOLDER:
+        mpls_filepath = (
+            vobsub.bluray_playlist_mkvmerge.resolve_mpls_filepath_for_title_number(
+                disc_input.disc_root,
+                disc_input.title_number))
+
+        return mpls_filepath, []
+
+    if disc_input.disc_kind in (
+            vobsub.config.disc_input.DISC_KIND_DVD_ISO,
+            vobsub.config.disc_input.DISC_KIND_DVD_FOLDER):
+        mkvmerge_title_selection_arguments = (
+            build_mkvmerge_title_selection_arguments(disc_input))
+
+        return disc_input.mkvmerge_source, mkvmerge_title_selection_arguments
+
+    if disc_input.disc_kind == vobsub.config.disc_input.DISC_KIND_BLURAY_ISO:
+        return disc_input.mkvmerge_source, []
+
+    return disc_input.mkvmerge_source, []
+
+
 def build_mkvmerge_title_selection_arguments(disc_input):
-    """Return mkvmerge title/playlist arguments for disc_input.title_number."""
+    """Return mkvmerge --title arguments for DVD disc_input.title_number."""
 
     if disc_input.disc_kind in (
             vobsub.config.disc_input.DISC_KIND_DVD_ISO,
@@ -312,21 +341,6 @@ def build_mkvmerge_title_selection_arguments(disc_input):
         return [
             "--title",
             str(disc_input.title_number),
-        ]
-
-    if disc_input.disc_kind in (
-            vobsub.config.disc_input.DISC_KIND_BLURAY_FOLDER,
-            vobsub.config.disc_input.DISC_KIND_BLURAY_ISO):
-        if disc_input.title_number < 1:
-            raise ValueError(
-                "Blu-ray playlist index must be at least 1, not "
-                "{title_number}".format(title_number=disc_input.title_number))
-
-        mkvmerge_playlist_index = disc_input.title_number - 1
-
-        return [
-            "--playlist",
-            str(mkvmerge_playlist_index),
         ]
 
     return []
