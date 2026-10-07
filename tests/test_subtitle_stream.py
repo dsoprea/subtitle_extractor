@@ -66,6 +66,32 @@ def test_build_subtitle_stream_records_assigns_subtitle_only_indices():
     assert subtitle_stream_records[1].forced_track is True
 
 
+def test_build_subtitle_stream_records_infers_codec_id_from_codec_name():
+    """MPLS identify JSON may omit codec_id; infer PGS from the codec field."""
+
+    identify_json = {
+        "tracks": [
+            {
+                "id": 2,
+                "type": "subtitles",
+                "codec": "HDMV PGS",
+                "properties": {
+                    "language": "chi",
+                },
+            },
+        ],
+    }
+
+    subtitle_stream_records = vobsub.subtitle_stream.build_subtitle_stream_records(
+        identify_json)
+
+    assert len(subtitle_stream_records) == 1
+    assert subtitle_stream_records[0].codec_id == (
+        vobsub.config.subtitle_stream.CODEC_ID_S_HDMV_PGS)
+    assert subtitle_stream_records[0].codec_kind == (
+        vobsub.config.subtitle_stream.CODEC_KIND_PGS)
+
+
 def test_get_subtitle_stream_record_by_track_index():
     """get_subtitle_stream_record_by_track_index returns the matching record."""
 

@@ -69,6 +69,29 @@ def _read_boolean_property(properties, property_name):
     return bool(value)
 
 
+def _read_codec_id(properties, codec):
+    """Return Matroska codec_id from mkvmerge properties, inferring from codec when absent."""
+
+    try:
+        return properties["codec_id"]
+    except KeyError:
+        codec_lower = codec.lower()
+
+        if "pgs" in codec_lower or "hdmv" in codec_lower:
+            return vobsub.config.subtitle_stream.CODEC_ID_S_HDMV_PGS
+
+        if "vobsub" in codec_lower:
+            return vobsub.config.subtitle_stream.CODEC_ID_S_VOBSUB
+
+        if "ass" in codec_lower or "ssa" in codec_lower:
+            return vobsub.config.subtitle_stream.CODEC_ID_S_TEXT_ASS
+
+        if "utf" in codec_lower or "srt" in codec_lower or "subrip" in codec_lower:
+            return vobsub.config.subtitle_stream.CODEC_ID_S_TEXT_UTF8
+
+        return ""
+
+
 def _classify_codec_kind(codec_id, codec):
     """Map mkvmerge codec_id and codec strings to an internal codec kind."""
 
@@ -105,8 +128,8 @@ def _build_subtitle_stream_record(track, track_index):
     """Build SubtitleStreamRecord from one mkvmerge identify track object."""
 
     properties = track["properties"]
-    codec_id = properties["codec_id"]
     codec = track["codec"]
+    codec_id = _read_codec_id(properties, codec)
     codec_kind = _classify_codec_kind(codec_id, codec)
 
     return SubtitleStreamRecord(

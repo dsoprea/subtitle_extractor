@@ -41,14 +41,14 @@ def _resolve_pgsocr_language(language):
 def _load_identify_json_with_bluray_iso_fallback(disc_input):
     """Run mkvmerge identify, retrying Blu-ray ISO when DVD ISO fails."""
 
-    mkvmerge_title_selection_arguments = (
-        vobsub.disc_input.build_mkvmerge_title_selection_arguments(disc_input))
+    mkvmerge_identify_source, mkvmerge_identify_prefix_arguments = (
+        vobsub.disc_input.build_mkvmerge_identify_invocation(disc_input))
 
     try:
         return (
             vobsub.adapter.mkvmerge.run_identify_json(
-                disc_input.mkvmerge_source,
-                mkvmerge_title_selection_arguments=mkvmerge_title_selection_arguments),
+                mkvmerge_identify_source,
+                mkvmerge_title_selection_arguments=mkvmerge_identify_prefix_arguments),
             disc_input)
     except vobsub.adapter.subprocess_run.SubprocessCommandError:
         if disc_input.disc_kind != vobsub.config.disc_input.DISC_KIND_DVD_ISO:
@@ -57,11 +57,11 @@ def _load_identify_json_with_bluray_iso_fallback(disc_input):
     bluray_disc_input = vobsub.disc_input.build_bluray_iso_disc_input(
         disc_input.disc_root,
         title_number=disc_input.title_number)
-    bluray_title_selection_arguments = (
-        vobsub.disc_input.build_mkvmerge_title_selection_arguments(bluray_disc_input))
+    bluray_identify_source, bluray_identify_prefix_arguments = (
+        vobsub.disc_input.build_mkvmerge_identify_invocation(bluray_disc_input))
     identify_json = vobsub.adapter.mkvmerge.run_identify_json(
-        bluray_disc_input.mkvmerge_source,
-        mkvmerge_title_selection_arguments=bluray_title_selection_arguments)
+        bluray_identify_source,
+        mkvmerge_title_selection_arguments=bluray_identify_prefix_arguments)
 
     return identify_json, bluray_disc_input
 

@@ -57,6 +57,26 @@ def _discover_playlist_mpls_filepaths(disc_root):
     return sorted(glob.glob(mpls_glob_pattern))
 
 
+def resolve_mpls_filepath_for_title_number(disc_root, title_number):
+    """Return MPLS filepath for list_titles title_number on a Blu-ray folder rip."""
+
+    if title_number < 1:
+        raise ValueError(
+            "Blu-ray playlist index must be at least 1, not "
+            "{title_number}".format(title_number=title_number))
+
+    mpls_filepaths = _discover_playlist_mpls_filepaths(disc_root)
+    playlist_index = title_number - 1
+
+    if playlist_index >= len(mpls_filepaths):
+        raise ValueError(
+            "Blu-ray playlist {title_number} does not exist on {disc_root}".format(
+                title_number=title_number,
+                disc_root=disc_root))
+
+    return mpls_filepaths[playlist_index]
+
+
 def _read_container_duration_seconds(identify_json):
     """Return container duration in seconds from mkvmerge identify JSON."""
 

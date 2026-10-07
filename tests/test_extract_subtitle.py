@@ -238,7 +238,11 @@ def test_extract_pgs_calls_pgsocr(
 
     disc_root = str(tmp_path / "bluray")
     output_directory_path = str(tmp_path / "out")
-    os.makedirs(disc_root)
+    playlist_directory_path = os.path.join(disc_root, "BDMV", "PLAYLIST")
+    os.makedirs(playlist_directory_path)
+    mpls_filepath = os.path.join(playlist_directory_path, "00000.mpls")
+    with open(mpls_filepath, "wb") as handle:
+        handle.write(b"")
     os.makedirs(output_directory_path)
 
     pgs_identify_json = {

@@ -1,5 +1,6 @@
 import os
 
+import vobsub.bluray_playlist_mkvmerge
 import vobsub.config.disc_input
 
 
@@ -270,6 +271,36 @@ def build_bluray_iso_disc_input(disc_root, title_number):
         vobsub.config.disc_input.DISC_KIND_BLURAY_ISO,
         bluray_source,
         title_number=title_number)
+
+
+def build_mkvmerge_identify_invocation(disc_input):
+    """Return mkvmerge source and argv prefix for --identify.
+
+    mkvmerge identification mode accepts only the source path; --playlist and
+    similar title selection apply to mux, not identify. Blu-ray folder rips use
+    the MPLS filepath for the selected title_number.
+    """
+
+    if disc_input.disc_kind == vobsub.config.disc_input.DISC_KIND_BLURAY_FOLDER:
+        mpls_filepath = (
+            vobsub.bluray_playlist_mkvmerge.resolve_mpls_filepath_for_title_number(
+                disc_input.disc_root,
+                disc_input.title_number))
+
+        return mpls_filepath, []
+
+    if disc_input.disc_kind in (
+            vobsub.config.disc_input.DISC_KIND_DVD_ISO,
+            vobsub.config.disc_input.DISC_KIND_DVD_FOLDER):
+        mkvmerge_title_selection_arguments = (
+            build_mkvmerge_title_selection_arguments(disc_input))
+
+        return disc_input.mkvmerge_source, mkvmerge_title_selection_arguments
+
+    if disc_input.disc_kind == vobsub.config.disc_input.DISC_KIND_BLURAY_ISO:
+        return disc_input.mkvmerge_source, []
+
+    return disc_input.mkvmerge_source, []
 
 
 def build_mkvmerge_title_selection_arguments(disc_input):
