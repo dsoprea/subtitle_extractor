@@ -60,10 +60,18 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
     mock_generate_gemini_keywords_response_text.return_value = "{}"
     mock_parse_keywords_llm_response_text.return_value = {
         "content_negative": [
-            "Violence: intense fighting.",
+            {
+                "category": "Violence & Scariness",
+                "description": "intense fighting.",
+                "rating": "medium-high",
+            },
         ],
         "content_positive": [
-            "Positive messages: family loyalty.",
+            {
+                "category": "Positive Messages",
+                "description": "family loyalty.",
+                "rating": "medium",
+            },
         ],
         "tags": ["crime", "drama"],
         "themes": ["white collar crime"],
@@ -101,10 +109,18 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
     assert \
         parsed_output == {
             "content_negative": [
-                "Violence: intense fighting.",
+                {
+                    "category": "Violence & Scariness",
+                    "description": "intense fighting.",
+                    "rating": "medium-high",
+                },
             ],
             "content_positive": [
-                "Positive messages: family loyalty.",
+                {
+                    "category": "Positive Messages",
+                    "description": "family loyalty.",
+                    "rating": "medium",
+                },
             ],
             "prompt": vobsub.config.subtitle_keywords_llm.KEYWORDS_LLM_PROMPT,
             "tags": ["crime", "drama"],
@@ -179,10 +195,18 @@ def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
     mock_generate_gemini_keywords_response_text.return_value = "{}"
     mock_parse_keywords_llm_response_text.return_value = {
         "content_negative": [
-            "Violence: intense fighting.",
+            {
+                "category": "Violence & Scariness",
+                "description": "intense fighting.",
+                "rating": "medium-high",
+            },
         ],
         "content_positive": [
-            "Positive messages: family loyalty.",
+            {
+                "category": "Positive Messages",
+                "description": "family loyalty.",
+                "rating": "medium",
+            },
         ],
         "mpaa_explanation": "Rated R for violence (invented).",
         "mpaa_rating": "R",
@@ -207,10 +231,18 @@ def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
     assert \
         parsed_output == {
             "content_negative": [
-                "Violence: intense fighting.",
+                {
+                    "category": "Violence & Scariness",
+                    "description": "intense fighting.",
+                    "rating": "medium-high",
+                },
             ],
             "content_positive": [
-                "Positive messages: family loyalty.",
+                {
+                    "category": "Positive Messages",
+                    "description": "family loyalty.",
+                    "rating": "medium",
+                },
             ],
             "prompt": vobsub.config.subtitle_keywords_llm.KEYWORDS_LLM_PROMPT,
             "tags": ["crime"],
@@ -276,10 +308,18 @@ def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
     mock_generate_gemini_keywords_response_text.return_value = "{}"
     mock_parse_keywords_llm_response_text.return_value = {
         "content_negative": [
-            "Violence: intense fighting.",
+            {
+                "category": "Violence & Scariness",
+                "description": "intense fighting.",
+                "rating": "medium-high",
+            },
         ],
         "content_positive": [
-            "Positive messages: family loyalty.",
+            {
+                "category": "Positive Messages",
+                "description": "family loyalty.",
+                "rating": "medium",
+            },
         ],
         "tags": ["crime"],
         "themes": ["vigilante justice"],
@@ -305,10 +345,18 @@ def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
     assert \
         parsed_output == {
             "content_negative": [
-                "Violence: intense fighting.",
+                {
+                    "category": "Violence & Scariness",
+                    "description": "intense fighting.",
+                    "rating": "medium-high",
+                },
             ],
             "content_positive": [
-                "Positive messages: family loyalty.",
+                {
+                    "category": "Positive Messages",
+                    "description": "family loyalty.",
+                    "rating": "medium",
+                },
             ],
             "mpaa_explanation": (
                 "Rated R for strong violence and language throughout"),

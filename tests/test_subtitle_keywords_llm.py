@@ -68,11 +68,23 @@ def test_parse_keywords_llm_response_text_accepts_raw_json():
         "tags": ["crime", "drama"],
         "themes": ["white collar crime"],
         "content_negative": [
-            "Violence: a lot of intense fighting and shooting.",
-            "Language: strong language.",
+            {
+                "category": "Violence & Scariness",
+                "description": "a lot of intense fighting and shooting.",
+                "rating": "medium-high",
+            },
+            {
+                "category": "Language",
+                "description": "strong language.",
+                "rating": "medium",
+            },
         ],
         "content_positive": [
-            "Positive messages: loyalty to family.",
+            {
+                "category": "Positive Messages",
+                "description": "loyalty to family.",
+                "rating": "medium",
+            },
         ],
     }
     response_text = json.dumps(response_record)
@@ -92,10 +104,18 @@ def test_parse_keywords_llm_response_text_strips_markdown_fence():
         "tags": ["drama", "family"],
         "themes": ["found family"],
         "content_negative": [
-            "Language: mild language.",
+            {
+                "category": "Language",
+                "description": "strong language.",
+                "rating": "medium",
+            },
         ],
         "content_positive": [
-            "Positive role models: caring caregivers.",
+            {
+                "category": "Positive Role Models",
+                "description": "caring caregivers.",
+                "rating": "medium-high",
+            },
         ],
     }
     response_text = "```json\n{body}\n```".format(
@@ -116,11 +136,53 @@ def test_parse_keywords_llm_response_text_raises_when_key_missing():
         "tags": ["fraud"],
         "themes": ["crime"],
         "content_negative": [
-            "Language: strong language.",
+            {
+                "category": "Language",
+                "description": "strong language.",
+                "rating": "medium",
+            },
         ],
     })
 
     with pytest.raises(ValueError, match="missing required key"):
+        vobsub.subtitle_keywords_llm.parse_keywords_llm_response_text(
+            response_text)
+
+
+def test_parse_keywords_llm_response_text_raises_when_content_item_not_object():
+    """parse_keywords_llm_response_text rejects string content_* items."""
+
+    response_text = json.dumps({
+        "tags": ["crime"],
+        "themes": ["vigilante justice"],
+        "content_negative": [
+            "Violence: intense fighting.",
+        ],
+        "content_positive": [],
+    })
+
+    with pytest.raises(ValueError, match="must be an object"):
+        vobsub.subtitle_keywords_llm.parse_keywords_llm_response_text(
+            response_text)
+
+
+def test_parse_keywords_llm_response_text_raises_when_rating_below_minimum():
+    """parse_keywords_llm_response_text rejects content ratings below medium."""
+
+    response_text = json.dumps({
+        "tags": ["crime"],
+        "themes": ["vigilante justice"],
+        "content_negative": [
+            {
+                "category": "Language",
+                "description": "mild language.",
+                "rating": "low",
+            },
+        ],
+        "content_positive": [],
+    })
+
+    with pytest.raises(ValueError, match="below minimum"):
         vobsub.subtitle_keywords_llm.parse_keywords_llm_response_text(
             response_text)
 
@@ -148,10 +210,18 @@ def test_extract_keywords_llm_from_document_text_uses_gemini_file_upload(
         "tags": ["crime", "action"],
         "themes": ["corporate crime"],
         "content_negative": [
-            "Violence: gun violence.",
+            {
+                "category": "Violence & Scariness",
+                "description": "gun violence.",
+                "rating": "high",
+            },
         ],
         "content_positive": [
-            "Positive messages: family loyalty.",
+            {
+                "category": "Positive Messages",
+                "description": "family loyalty.",
+                "rating": "medium",
+            },
         ],
     }
 

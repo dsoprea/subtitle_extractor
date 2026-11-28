@@ -21,6 +21,15 @@ RESPONSE_KEY_PROMPT = "prompt"
 RESPONSE_KEY_MPAA_RATING = "mpaa_rating"
 RESPONSE_KEY_MPAA_EXPLANATION = "mpaa_explanation"
 
+CONTENT_ITEM_KEY_CATEGORY = "category"
+CONTENT_ITEM_KEY_RATING = "rating"
+CONTENT_ITEM_KEY_DESCRIPTION = "description"
+CONTENT_ITEM_REQUIRED_KEYS = (
+    CONTENT_ITEM_KEY_CATEGORY,
+    CONTENT_ITEM_KEY_RATING,
+    CONTENT_ITEM_KEY_DESCRIPTION,
+)
+
 REQUIRED_RESPONSE_KEYS = (
     RESPONSE_KEY_TAGS,
     RESPONSE_KEY_THEMES,
@@ -39,24 +48,23 @@ KEYWORDS_LLM_PROMPT = \
      "many similar movies would also receive over specific plot details, " \
      "character names, or unique story beats\n" \
      "- \"themes\": a JSON array of recurring theme phrase strings\n" \
-     "- \"content_negative\": a JSON array of short strings summarizing " \
-     "concerning content in the style of Common Sense Media's parental " \
-     "content categories (Violence & Scariness; Sex, Romance & Nudity; " \
-     "Language; Products & Purchases; Drinking, Drugs & Smoking). Map " \
-     "Common Sense Media's 1-5 severity ratings to these ordinal words in " \
-     "order: {severity_ordinal_words}; include only categories whose " \
-     "severity is at least {severity_minimum}; omit categories below that " \
-     "threshold entirely; state the ordinal severity in each string (for " \
-     "example \"Violence & Scariness (medium-high): a lot of intense " \
-     "violence\", \"Language (medium): strong language\")\n" \
-     "- \"content_positive\": a JSON array of short strings summarizing " \
-     "worthwhile content in the style of Common Sense Media's positive " \
-     "categories (Positive Messages; Positive Role Models; Diverse " \
-     "Representations). Map Common Sense Media's 1-5 severity ratings to " \
-     "these ordinal words in order: {severity_ordinal_words}; include only " \
-     "categories whose severity is at least {severity_minimum}; omit " \
-     "categories below that threshold entirely; state the ordinal severity " \
-     "in each string\n" \
+     "- \"content_negative\": a JSON array of objects for concerning content " \
+     "in the style of Common Sense Media's parental content categories " \
+     "(Violence & Scariness; Sex, Romance & Nudity; Language; Products & " \
+     "Purchases; Drinking, Drugs & Smoking). Each object must use exactly " \
+     "these keys: \"category\" (the category name), \"rating\" (one of " \
+     "{severity_ordinal_words}), and \"description\" (a short summary). Map " \
+     "Common Sense Media's 1-5 severity ratings to those ordinal words in " \
+     "order; include only categories whose rating is at least " \
+     "{severity_minimum}; omit categories below that threshold entirely\n" \
+     "- \"content_positive\": a JSON array of objects for worthwhile content " \
+     "in the style of Common Sense Media's positive categories (Positive " \
+     "Messages; Positive Role Models; Diverse Representations). Each object " \
+     "must use exactly these keys: \"category\", \"rating\" (one of " \
+     "{severity_ordinal_words}), and \"description\". Map Common Sense " \
+     "Media's 1-5 severity ratings to those ordinal words in order; include " \
+     "only categories whose rating is at least {severity_minimum}; omit " \
+     "categories below that threshold entirely\n" \
      "Do not include mpaa_rating or mpaa_explanation; those come from IMDb " \
      "when the operator supplies an IMDb title ID.\n" \
      "Do not use any profanity in the JSON values. When referring to strong " \

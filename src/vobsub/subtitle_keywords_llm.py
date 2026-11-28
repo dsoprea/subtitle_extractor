@@ -128,6 +128,103 @@ def generate_gemini_keywords_response_text(
     return response_text
 
 
+def _build_validated_content_item_records(response_key, content_value):
+    """Validate content_* list items and return contract-shaped dictionaries."""
+
+    if not isinstance(content_value, list):
+        raise ValueError(
+            "keywords_llm response key {response_key!r} must be a list".format(
+                response_key=response_key))
+
+    ordinal_words = \
+        vobsub.config.subtitle_keywords_llm.CONTENT_SEVERITY_ORDINAL_WORDS
+    minimum_rating = \
+        vobsub.config.subtitle_keywords_llm.CONTENT_SEVERITY_MINIMUM
+    minimum_rating_index = ordinal_words.index(minimum_rating)
+    validated_content_item_records = []
+
+    # Validate each content item against the category/rating/description contract.
+    for content_item_index, content_item in enumerate(content_value):
+        if not isinstance(content_item, dict):
+            raise ValueError(
+                "keywords_llm response key {response_key!r} item {item_index} "
+                "must be an object".format(
+                    response_key=response_key,
+                    item_index=content_item_index))
+
+        for content_item_key in \
+                vobsub.config.subtitle_keywords_llm.CONTENT_ITEM_REQUIRED_KEYS:
+            try:
+                content_item[content_item_key]
+            except KeyError:
+                raise ValueError(
+                    "keywords_llm response key {response_key!r} item "
+                    "{item_index} missing required key {content_item_key!r}".format(
+                        response_key=response_key,
+                        item_index=content_item_index,
+                        content_item_key=content_item_key))
+
+        category_value = content_item[
+            vobsub.config.subtitle_keywords_llm.CONTENT_ITEM_KEY_CATEGORY]
+        rating_value = content_item[
+            vobsub.config.subtitle_keywords_llm.CONTENT_ITEM_KEY_RATING]
+        description_value = content_item[
+            vobsub.config.subtitle_keywords_llm.CONTENT_ITEM_KEY_DESCRIPTION]
+
+        if not isinstance(category_value, str):
+            raise ValueError(
+                "keywords_llm response key {response_key!r} item {item_index} "
+                "key 'category' must be a string".format(
+                    response_key=response_key,
+                    item_index=content_item_index))
+
+        if not isinstance(rating_value, str):
+            raise ValueError(
+                "keywords_llm response key {response_key!r} item {item_index} "
+                "key 'rating' must be a string".format(
+                    response_key=response_key,
+                    item_index=content_item_index))
+
+        if not isinstance(description_value, str):
+            raise ValueError(
+                "keywords_llm response key {response_key!r} item {item_index} "
+                "key 'description' must be a string".format(
+                    response_key=response_key,
+                    item_index=content_item_index))
+
+        try:
+            rating_index = ordinal_words.index(rating_value)
+        except ValueError:
+            raise ValueError(
+                "keywords_llm response key {response_key!r} item {item_index} "
+                "rating {rating_value!r} must be one of {ordinal_words}".format(
+                    response_key=response_key,
+                    item_index=content_item_index,
+                    rating_value=rating_value,
+                    ordinal_words=list(ordinal_words)))
+
+        if rating_index < minimum_rating_index:
+            raise ValueError(
+                "keywords_llm response key {response_key!r} item {item_index} "
+                "rating {rating_value!r} is below minimum "
+                "{minimum_rating!r}".format(
+                    response_key=response_key,
+                    item_index=content_item_index,
+                    rating_value=rating_value,
+                    minimum_rating=minimum_rating))
+
+        validated_content_item_records.append({
+            vobsub.config.subtitle_keywords_llm.CONTENT_ITEM_KEY_CATEGORY: (
+                category_value),
+            vobsub.config.subtitle_keywords_llm.CONTENT_ITEM_KEY_RATING: (
+                rating_value),
+            vobsub.config.subtitle_keywords_llm.CONTENT_ITEM_KEY_DESCRIPTION: (
+                description_value),
+        })
+
+    return validated_content_item_records
+
+
 def parse_keywords_llm_response_text(response_text):
     """Parse and validate the keywords_llm JSON dictionary from model text."""
 
@@ -167,21 +264,20 @@ def parse_keywords_llm_response_text(response_text):
     if not isinstance(themes_value, list):
         raise ValueError("keywords_llm response key 'themes' must be a list")
 
-    if not isinstance(content_negative_value, list):
-        raise ValueError(
-            "keywords_llm response key 'content_negative' must be a list")
-
-    if not isinstance(content_positive_value, list):
-        raise ValueError(
-            "keywords_llm response key 'content_positive' must be a list")
+    content_negative_records = _build_validated_content_item_records(
+        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CONTENT_NEGATIVE,
+        content_negative_value)
+    content_positive_records = _build_validated_content_item_records(
+        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CONTENT_POSITIVE,
+        content_positive_value)
 
     return {
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_TAGS: tags_value,
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_THEMES: themes_value,
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CONTENT_NEGATIVE: (
-            content_negative_value),
+            content_negative_records),
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CONTENT_POSITIVE: (
-            content_positive_value),
+            content_positive_records),
     }
 
 
