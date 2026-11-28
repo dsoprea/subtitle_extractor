@@ -10,6 +10,7 @@
 #   run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [extract flags...]
 #   run.sh tags SRT_FILEPATH [tags flags...]
 #   run.sh themes SRT_FILEPATH [themes flags...]
+#   run.sh keywords_llm SRT_FILEPATH
 #   run.sh profanity SRT_FILEPATH [profanity flags...]
 
 set -euo pipefail
@@ -30,6 +31,7 @@ Usage:
   run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]
   run.sh tags SRT_FILEPATH [flags...]
   run.sh themes SRT_FILEPATH [flags...]
+  run.sh keywords_llm SRT_FILEPATH
   run.sh profanity SRT_FILEPATH [flags...]
 
 Bind-mount disc_root (read-only) using the same absolute host path inside the
@@ -37,10 +39,12 @@ container. Extract writes SubRip to stdout inside the container; run.sh redirect
 that stream to OUTPUT_SRT_FILEPATH. Extract always receives
 --output-path /tmp/output inside the container. When run.sh gets --output-path
 HOST_DIR, it creates HOST_DIR (and HOST_DIR/per_vob) on the host and bind-mounts
-HOST_DIR to /tmp/output. Tags and themes bind-mount the SRT filepath read-only;
-with --output-path HOST_DIR, creates HOST_DIR on the host and bind-mounts it so
-plain.txt or profanity.jsonl lands on the host. Builds the Docker image on demand when it is missing or
-when project source is newer than the local image.
+HOST_DIR to /tmp/output. Tags, themes, keywords_llm, and profanity bind-mount the
+SRT filepath read-only; with --output-path HOST_DIR, creates HOST_DIR on the host
+and bind-mounts it so plain.txt or profanity.jsonl lands on the host.
+keywords_llm forwards GEMINI_API_SECRET from the host environment when set.
+Builds the Docker image on demand when it is missing or when project source is
+newer than the local image.
 
 Force a rebuild anytime: ./script/build.sh
 
@@ -207,7 +211,7 @@ while [[ $# -gt 0 ]]; do
       usage_help
       exit 0
       ;;
-    titles | list_titles | list_chapters | list_subtitles | extract | tags | themes | profanity)
+    titles | list_titles | list_chapters | list_subtitles | extract | tags | themes | keywords_llm | profanity)
       break
       ;;
     *)
@@ -534,7 +538,36 @@ case "$SUBCOMMAND" in
     fi
     ;;
 
+  keywords_llm)
+    if [[ $# -ge 1 ]] && is_help_argument "$1"; then
+      show_container_subcommand_help keywords_llm
+      exit 0
+    fi
+
+    if [[ $# -lt 1 ]]; then
+      die "usage: run.sh keywords_llm SRT_FILEPATH"
+    fi
+
+    SRT_FILEPATH="$(resolve_absolute_path "$1")"
+    shift
+
+    if [[ $# -gt 0 ]]; then
+      die "usage: run.sh keywords_llm SRT_FILEPATH"
+    fi
+
+    KEYWORDS_LLM_DOCKER_ARGUMENTS=(-v "${SRT_FILEPATH}:${SRT_FILEPATH}:ro")
+
+    if [[ -n "${GEMINI_API_SECRET:-}" ]]; then
+      KEYWORDS_LLM_DOCKER_ARGUMENTS+=(-e "GEMINI_API_SECRET=${GEMINI_API_SECRET}")
+    fi
+
+    run_docker \
+      "${KEYWORDS_LLM_DOCKER_ARGUMENTS[@]}" \
+      "$IMAGE_TAG" \
+      keywords_llm "$SRT_FILEPATH"
+    ;;
+
   *)
-    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list_titles, list_chapters, list_subtitles, extract, tags, themes, or profanity)"
+    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list_titles, list_chapters, list_subtitles, extract, tags, themes, keywords_llm, or profanity)"
     ;;
 esac

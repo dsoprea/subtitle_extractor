@@ -16,6 +16,7 @@ cd vob_subtitle_extractor
 ./script/run.sh extract /path/to/rip-or-disc.iso 1 0 subs.srt
 ./script/run.sh tags /path/to/scrubbed.srt
 ./script/run.sh themes /path/to/scrubbed.srt
+./script/run.sh keywords_llm /path/to/scrubbed.srt
 ```
 
 To rebuild manually:
@@ -39,6 +40,13 @@ For theme tag and theme phrase extraction (`tags` and `themes` subcommands):
 
 ```bash
 pip install -e ".[tags]"
+```
+
+For LLM keyword extraction (`keywords_llm` subcommand):
+
+```bash
+pip install -e ".[keywords_llm]"
+export GEMINI_API_SECRET=your-gemini-api-key
 ```
 
 Python **3.11+** (see `.python-version`).
@@ -103,6 +111,15 @@ Optional flags on `themes`:
 - `--output-path` — write contiguous dialogue text to `OUTPUT_PATH/plain.txt`
 
 Both `tags` and `themes` require the **`tags`** optional extra locally (`pip install -e ".[tags]"`); included in the Docker image.
+
+Extract tags, themes, potential dislike reasons, and children-appropriateness notes via Gemini from a scrubbed SubRip file:
+
+```bash
+export GEMINI_API_SECRET=your-gemini-api-key
+vob_subtitle_extractor keywords_llm /path/to/scrubbed.srt
+```
+
+Stdout is a JSON object with `tags`, `themes`, `potential_dislike_reasons`, and `children_appropriateness_reasons`. Requires the **`keywords_llm`** optional extra locally (`pip install -e ".[keywords_llm]"`) and **`GEMINI_API_SECRET`**; included in the Docker image (`./script/run.sh keywords_llm` forwards the secret when set).
 
 ## Input examples
 

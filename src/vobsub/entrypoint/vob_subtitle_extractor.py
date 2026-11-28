@@ -3,6 +3,7 @@ import sys
 
 import vobsub.config.entrypoint.vob_subtitle_extractor
 import vobsub.entrypoint.extract
+import vobsub.entrypoint.keywords_llm
 import vobsub.entrypoint.list_chapters
 import vobsub.entrypoint.list_subtitles
 import vobsub.entrypoint.list_titles
@@ -30,10 +31,11 @@ def build_subcommand_mains_by_name():
             vobsub.entrypoint.tags.main),
         vobsub.config.entrypoint.vob_subtitle_extractor.THEMES_SUBCOMMAND: (
             vobsub.entrypoint.themes.main),
+        vobsub.config.entrypoint.vob_subtitle_extractor.KEYWORDS_LLM_SUBCOMMAND: (
+            vobsub.entrypoint.keywords_llm.main),
         vobsub.config.entrypoint.vob_subtitle_extractor.PROFANITY_SUBCOMMAND: (
             vobsub.entrypoint.profanity.main),
     }
-
 
 def build_argument_parser():
     """Build the argparse parser for the vob_subtitle_extractor console script."""
