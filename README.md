@@ -14,8 +14,6 @@ cd vob_subtitle_extractor
 ./script/run.sh list_titles /path/to/rip-or-disc.iso
 ./script/run.sh list_subtitles /path/to/rip-or-disc.iso 1
 ./script/run.sh extract /path/to/rip-or-disc.iso 1 0 subs.srt
-./script/run.sh tags /path/to/scrubbed.srt
-./script/run.sh themes /path/to/scrubbed.srt
 ```
 
 To rebuild manually:
@@ -35,15 +33,9 @@ cd vob_subtitle_extractor
 pip install -e ".[dev]"
 ```
 
-For theme tag and theme phrase extraction (`tags` and `themes` subcommands):
-
-```bash
-pip install -e ".[tags]"
-```
-
 Python **3.11+** (see `.python-version`).
 
-For Gemini-backed tags, themes, and Common Sense Media-style content notes from a scrubbed SubRip file, use the sibling **[movie_keywords](../movie_keywords)** project (`movie_keywords SRT_FILEPATH` with `GEMINI_API_SECRET`).
+For tags, themes, and Common Sense Media-style content notes from a scrubbed SubRip file, use the sibling **[movie_keywords](../movie_keywords)** project (`movie_keywords SRT_FILEPATH` with `GEMINI_API_SECRET`).
 
 ### External tools (local only)
 
@@ -75,36 +67,6 @@ Optional flags on `extract`:
 - `--keep-intermediate` — retain temp work directory under the system temp path (path printed to stderr)
 - `--ifo-filepath` — DVD IFO for VobSub palette (default: auto-discover under `VIDEO_TS/`)
 - `--tesseract-lang` — Tesseract language code for `subtile-ocr`
-
-Extract open theme tags from a scrubbed SubRip file:
-
-```bash
-vob_subtitle_extractor tags /path/to/scrubbed.srt
-vob_subtitle_extractor tags /path/to/scrubbed.srt --json --top 20
-vob_subtitle_extractor tags /path/to/scrubbed.srt --output-path /path/to/out
-```
-
-Optional flags on `tags`:
-
-- `--top` — maximum tags to return (default 25)
-- `--json` — JSON array of `tag` and `score` objects on stdout
-- `--output-path` — write contiguous dialogue text to `OUTPUT_PATH/plain.txt`
-
-Extract recurring 2-word theme phrases from a scrubbed SubRip file (built from `tags` seeds plus adjacent dialogue words):
-
-```bash
-vob_subtitle_extractor themes /path/to/scrubbed.srt
-vob_subtitle_extractor themes /path/to/scrubbed.srt --json --top 15
-vob_subtitle_extractor themes /path/to/scrubbed.srt --output-path /path/to/out
-```
-
-Optional flags on `themes`:
-
-- `--top` — maximum theme phrases to return (default 15)
-- `--json` — JSON array of `theme` and `score` objects on stdout
-- `--output-path` — write contiguous dialogue text to `OUTPUT_PATH/plain.txt`
-
-Both `tags` and `themes` require the **`tags`** optional extra locally (`pip install -e ".[tags]"`); included in the Docker image.
 
 ## Input examples
 
