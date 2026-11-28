@@ -56,8 +56,6 @@ def test_parse_keywords_llm_response_text_accepts_raw_json():
         "content_positive": [
             "Positive messages: loyalty to family.",
         ],
-        "mpaa_rating": "R",
-        "mpaa_explanation": "Rated R for violence and language.",
     }
     response_text = json.dumps(response_record)
 
@@ -81,8 +79,6 @@ def test_parse_keywords_llm_response_text_strips_markdown_fence():
         "content_positive": [
             "Positive role models: caring caregivers.",
         ],
-        "mpaa_rating": "PG-13",
-        "mpaa_explanation": "Rated PG-13 for thematic material.",
     }
     response_text = "```json\n{body}\n```".format(
         body=json.dumps(response_record))
@@ -130,8 +126,6 @@ def test_extract_keywords_llm_from_document_text_uses_gemini_file_upload(
         "content_positive": [
             "Positive messages: family loyalty.",
         ],
-        "mpaa_rating": "R",
-        "mpaa_explanation": "Rated R for strong violence and language.",
     }
 
     mock_uploaded_file = mock.Mock()

@@ -112,14 +112,15 @@ Optional flags on `themes`:
 
 Both `tags` and `themes` require the **`tags`** optional extra locally (`pip install -e ".[tags]"`); included in the Docker image.
 
-Extract tags, themes, Common Sense Media-style content notes, and MPAA rating via Gemini from a scrubbed SubRip file:
+Extract tags, themes, and Common Sense Media-style content notes via Gemini from a scrubbed SubRip file (optional official MPAA via IMDb):
 
 ```bash
 export GEMINI_API_SECRET=your-gemini-api-key
 vob_subtitle_extractor keywords_llm /path/to/scrubbed.srt
+vob_subtitle_extractor keywords_llm /path/to/scrubbed.srt --imdb-id tt2140479
 ```
 
-Stdout is a JSON object with general overlapping `tags`, `themes`, Common Sense Media-style `content_negative` and `content_positive`, `mpaa_rating`, and `mpaa_explanation`. Requires the **`keywords_llm`** optional extra locally (`pip install -e ".[keywords_llm]"`) and **`GEMINI_API_SECRET`**; included in the Docker image (`./script/run.sh keywords_llm` forwards the secret when set).
+Stdout is a JSON object with general overlapping `tags`, `themes`, and Common Sense Media-style `content_negative` and `content_positive`. Pass **`--imdb-id IMDB_ID`** to add official `mpaa_rating` and `mpaa_explanation` from IMDb. Requires the **`keywords_llm`** optional extra locally (`pip install -e ".[keywords_llm]"`) and **`GEMINI_API_SECRET`**; included in the Docker image (`./script/run.sh keywords_llm` forwards the secret when set, and extra flags such as `--imdb-id`).
 
 ## Input examples
 

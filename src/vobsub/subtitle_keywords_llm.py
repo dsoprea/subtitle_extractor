@@ -127,10 +127,6 @@ def parse_keywords_llm_response_text(response_text):
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CONTENT_NEGATIVE]
     content_positive_value = response_record[
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CONTENT_POSITIVE]
-    mpaa_rating_value = response_record[
-        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_MPAA_RATING]
-    mpaa_explanation_value = response_record[
-        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_MPAA_EXPLANATION]
 
     if not isinstance(tags_value, list):
         raise ValueError("keywords_llm response key 'tags' must be a list")
@@ -146,14 +142,6 @@ def parse_keywords_llm_response_text(response_text):
         raise ValueError(
             "keywords_llm response key 'content_positive' must be a list")
 
-    if not isinstance(mpaa_rating_value, str):
-        raise ValueError(
-            "keywords_llm response key 'mpaa_rating' must be a string")
-
-    if not isinstance(mpaa_explanation_value, str):
-        raise ValueError(
-            "keywords_llm response key 'mpaa_explanation' must be a string")
-
     return {
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_TAGS: tags_value,
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_THEMES: themes_value,
@@ -161,15 +149,11 @@ def parse_keywords_llm_response_text(response_text):
             content_negative_value),
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CONTENT_POSITIVE: (
             content_positive_value),
-        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_MPAA_RATING: (
-            mpaa_rating_value),
-        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_MPAA_EXPLANATION: (
-            mpaa_explanation_value),
     }
 
 
 def extract_keywords_llm_from_document_text(document_text):
-    """Return tags/themes/content/MPAA JSON for contiguous subtitle text."""
+    """Return tags/themes/content JSON for contiguous subtitle text."""
 
     provider_name = resolve_llm_provider_name()
 

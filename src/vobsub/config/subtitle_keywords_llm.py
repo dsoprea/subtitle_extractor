@@ -16,8 +16,6 @@ REQUIRED_RESPONSE_KEYS = (
     RESPONSE_KEY_THEMES,
     RESPONSE_KEY_CONTENT_NEGATIVE,
     RESPONSE_KEY_CONTENT_POSITIVE,
-    RESPONSE_KEY_MPAA_RATING,
-    RESPONSE_KEY_MPAA_EXPLANATION,
 )
 
 KEYWORDS_LLM_PROMPT = \
@@ -39,10 +37,8 @@ KEYWORDS_LLM_PROMPT = \
     "worthwhile content in the style of Common Sense Media's positive " \
     "categories (Positive Messages; Positive Role Models; Diverse " \
     "Representations). Include only categories that apply\n" \
-    "- \"mpaa_rating\": a string with the likely MPAA rating letter " \
-    "(G, PG, PG-13, R, or NC-17) inferred from the dialogue\n" \
-    "- \"mpaa_explanation\": a short prose string explaining why that MPAA " \
-    "rating fits, in the style of an MPAA content descriptor\n" \
+    "Do not include mpaa_rating or mpaa_explanation; those come from IMDb " \
+    "when the operator supplies an IMDb title ID.\n" \
     "Do not use any profanity in the JSON values. When referring to strong " \
     "language, describe it generally (for example \"strong language\", " \
     "\"frequent swearing\") or use Common Sense Media-style partial " \

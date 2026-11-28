@@ -57,8 +57,6 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
         "content_positive": [
             "Positive messages: family loyalty.",
         ],
-        "mpaa_explanation": "Rated R for violence and language.",
-        "mpaa_rating": "R",
         "tags": ["crime", "drama"],
         "themes": ["white collar crime"],
     }
@@ -91,8 +89,6 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
             "content_positive": [
                 "Positive messages: family loyalty.",
             ],
-            "mpaa_explanation": "Rated R for violence and language.",
-            "mpaa_rating": "R",
             "tags": ["crime", "drama"],
             "themes": ["white collar crime"],
         }, \
@@ -109,4 +105,183 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
             model_name=vobsub.config.subtitle_keywords_llm.GEMINI_MODEL_NAME) \
         in stderr_text, \
         "stderr should report Gemini generation with the configured model"
+    mock_stdout_flush.assert_called()
+
+
+@mock.patch("vobsub.entrypoint.keywords_llm.sys.stdout.flush")
+@mock.patch("vobsub.entrypoint.keywords_llm.sys.stdout", new_callable=io.StringIO)
+@mock.patch("vobsub.entrypoint.keywords_llm.sys.stderr", new_callable=io.StringIO)
+@mock.patch("vobsub.subtitle_keywords_llm.remove_temporary_directory")
+@mock.patch("vobsub.subtitle_keywords_llm.parse_keywords_llm_response_text")
+@mock.patch("vobsub.subtitle_keywords_llm.generate_gemini_keywords_response_text")
+@mock.patch("vobsub.subtitle_keywords_llm.upload_gemini_dialogue_file")
+@mock.patch("vobsub.subtitle_keywords_llm.write_temporary_dialogue_txt")
+@mock.patch("vobsub.subtitle_keywords_llm.create_gemini_client")
+@mock.patch("vobsub.subtitle_keywords_llm.resolve_llm_provider_name")
+@mock.patch("vobsub.subtitle_tags.build_document_text_from_cue_records")
+@mock.patch("vobsub.srt_timing.load_srt_cue_records_from_filepath")
+def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
+        mock_load_srt_cue_records_from_filepath,
+        mock_build_document_text_from_cue_records,
+        mock_resolve_llm_provider_name,
+        mock_create_gemini_client,
+        mock_write_temporary_dialogue_txt,
+        mock_upload_gemini_dialogue_file,
+        mock_generate_gemini_keywords_response_text,
+        mock_parse_keywords_llm_response_text,
+        mock_remove_temporary_directory,
+        mock_stderr,
+        mock_stdout,
+        mock_stdout_flush):
+    """keywords_llm drops mpaa_* keys when --imdb-id is not provided."""
+
+    mock_load_srt_cue_records_from_filepath.return_value = [
+        {"text": "Hello."},
+    ]
+    mock_build_document_text_from_cue_records.return_value = "Hello."
+    mock_resolve_llm_provider_name.return_value = \
+        vobsub.config.subtitle_keywords_llm.LLM_PROVIDER_GEMINI
+    mock_create_gemini_client.return_value = mock.Mock()
+    mock_write_temporary_dialogue_txt.return_value = (
+        "/tmp/vobsub_keywords_llm_abc",
+        "/tmp/vobsub_keywords_llm_abc/dialogue.txt",
+    )
+    mock_upload_gemini_dialogue_file.return_value = mock.Mock()
+    mock_generate_gemini_keywords_response_text.return_value = "{}"
+    mock_parse_keywords_llm_response_text.return_value = {
+        "content_negative": [
+            "Violence: intense fighting.",
+        ],
+        "content_positive": [
+            "Positive messages: family loyalty.",
+        ],
+        "mpaa_explanation": "Rated R for violence (invented).",
+        "mpaa_rating": "R",
+        "tags": ["crime"],
+        "themes": ["vigilante justice"],
+    }
+
+    exit_code = vobsub.entrypoint.keywords_llm.main([
+        "/path/to/scrubbed.srt",
+    ])
+
+    assert \
+        exit_code == 0, \
+        "keywords_llm without --imdb-id should exit successfully"
+    parsed_output = json.loads(mock_stdout.getvalue())
+    assert \
+        "mpaa_rating" not in parsed_output, \
+        "mpaa_rating must be omitted without --imdb-id"
+    assert \
+        "mpaa_explanation" not in parsed_output, \
+        "mpaa_explanation must be omitted without --imdb-id"
+    assert \
+        parsed_output == {
+            "content_negative": [
+                "Violence: intense fighting.",
+            ],
+            "content_positive": [
+                "Positive messages: family loyalty.",
+            ],
+            "tags": ["crime"],
+            "themes": ["vigilante justice"],
+        }, \
+        "stdout should keep only non-MPAA keyword fields"
+    mock_remove_temporary_directory.assert_called_once()
+    mock_stdout_flush.assert_called()
+    assert \
+        "loading official MPAA fields" not in mock_stderr.getvalue(), \
+        "stderr should not report an IMDb MPAA lookup without --imdb-id"
+
+
+@mock.patch("vobsub.entrypoint.keywords_llm.sys.stdout.flush")
+@mock.patch("vobsub.entrypoint.keywords_llm.sys.stdout", new_callable=io.StringIO)
+@mock.patch("vobsub.entrypoint.keywords_llm.sys.stderr", new_callable=io.StringIO)
+@mock.patch(
+    "vobsub.subtitle_imdb_mpaa.load_official_mpaa_record_from_imdb_id")
+@mock.patch("vobsub.subtitle_keywords_llm.remove_temporary_directory")
+@mock.patch("vobsub.subtitle_keywords_llm.parse_keywords_llm_response_text")
+@mock.patch("vobsub.subtitle_keywords_llm.generate_gemini_keywords_response_text")
+@mock.patch("vobsub.subtitle_keywords_llm.upload_gemini_dialogue_file")
+@mock.patch("vobsub.subtitle_keywords_llm.write_temporary_dialogue_txt")
+@mock.patch("vobsub.subtitle_keywords_llm.create_gemini_client")
+@mock.patch("vobsub.subtitle_keywords_llm.resolve_llm_provider_name")
+@mock.patch("vobsub.subtitle_tags.build_document_text_from_cue_records")
+@mock.patch("vobsub.srt_timing.load_srt_cue_records_from_filepath")
+def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
+        mock_load_srt_cue_records_from_filepath,
+        mock_build_document_text_from_cue_records,
+        mock_resolve_llm_provider_name,
+        mock_create_gemini_client,
+        mock_write_temporary_dialogue_txt,
+        mock_upload_gemini_dialogue_file,
+        mock_generate_gemini_keywords_response_text,
+        mock_parse_keywords_llm_response_text,
+        mock_remove_temporary_directory,
+        mock_load_official_mpaa_record_from_imdb_id,
+        mock_stderr,
+        mock_stdout,
+        mock_stdout_flush):
+    """keywords_llm merges IMDb MPAA fields when --imdb-id is provided."""
+
+    mock_load_srt_cue_records_from_filepath.return_value = [
+        {"text": "Hello."},
+    ]
+    mock_build_document_text_from_cue_records.return_value = "Hello."
+    mock_resolve_llm_provider_name.return_value = \
+        vobsub.config.subtitle_keywords_llm.LLM_PROVIDER_GEMINI
+    mock_create_gemini_client.return_value = mock.Mock()
+    mock_write_temporary_dialogue_txt.return_value = (
+        "/tmp/vobsub_keywords_llm_abc",
+        "/tmp/vobsub_keywords_llm_abc/dialogue.txt",
+    )
+    mock_upload_gemini_dialogue_file.return_value = mock.Mock()
+    mock_generate_gemini_keywords_response_text.return_value = "{}"
+    mock_parse_keywords_llm_response_text.return_value = {
+        "content_negative": [
+            "Violence: intense fighting.",
+        ],
+        "content_positive": [
+            "Positive messages: family loyalty.",
+        ],
+        "tags": ["crime"],
+        "themes": ["vigilante justice"],
+    }
+    mock_load_official_mpaa_record_from_imdb_id.return_value = {
+        "mpaa_explanation": (
+            "Rated R for strong violence and language throughout"),
+        "mpaa_rating": "R",
+    }
+
+    exit_code = vobsub.entrypoint.keywords_llm.main([
+        "/path/to/scrubbed.srt",
+        "--imdb-id",
+        "tt2140479",
+    ])
+
+    assert \
+        exit_code == 0, \
+        "keywords_llm with --imdb-id should exit successfully"
+    mock_load_official_mpaa_record_from_imdb_id.assert_called_once_with(
+        "tt2140479")
+    parsed_output = json.loads(mock_stdout.getvalue())
+    assert \
+        parsed_output == {
+            "content_negative": [
+                "Violence: intense fighting.",
+            ],
+            "content_positive": [
+                "Positive messages: family loyalty.",
+            ],
+            "mpaa_explanation": (
+                "Rated R for strong violence and language throughout"),
+            "mpaa_rating": "R",
+            "tags": ["crime"],
+            "themes": ["vigilante justice"],
+        }, \
+        "stdout should include official IMDb MPAA fields"
+    assert \
+        "loading official MPAA fields from IMDb id tt2140479..." \
+        in mock_stderr.getvalue(), \
+        "stderr should report the IMDb MPAA lookup"
     mock_stdout_flush.assert_called()

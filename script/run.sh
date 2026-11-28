@@ -10,7 +10,7 @@
 #   run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [extract flags...]
 #   run.sh tags SRT_FILEPATH [tags flags...]
 #   run.sh themes SRT_FILEPATH [themes flags...]
-#   run.sh keywords_llm SRT_FILEPATH
+#   run.sh keywords_llm SRT_FILEPATH [flags...]
 #   run.sh profanity SRT_FILEPATH [profanity flags...]
 
 set -euo pipefail
@@ -31,7 +31,7 @@ Usage:
   run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH [flags...]
   run.sh tags SRT_FILEPATH [flags...]
   run.sh themes SRT_FILEPATH [flags...]
-  run.sh keywords_llm SRT_FILEPATH
+  run.sh keywords_llm SRT_FILEPATH [flags...]
   run.sh profanity SRT_FILEPATH [flags...]
 
 Bind-mount disc_root (read-only) using the same absolute host path inside the
@@ -545,17 +545,14 @@ case "$SUBCOMMAND" in
     fi
 
     if [[ $# -lt 1 ]]; then
-      die "usage: run.sh keywords_llm SRT_FILEPATH"
+      die "usage: run.sh keywords_llm SRT_FILEPATH [flags...]"
     fi
 
     SRT_FILEPATH="$(resolve_absolute_path "$1")"
     shift
 
-    if [[ $# -gt 0 ]]; then
-      die "usage: run.sh keywords_llm SRT_FILEPATH"
-    fi
-
     KEYWORDS_LLM_DOCKER_ARGUMENTS=(-v "${SRT_FILEPATH}:${SRT_FILEPATH}:ro")
+    KEYWORDS_LLM_CONTAINER_FLAGS=("$@")
 
     if [[ -n "${GEMINI_API_SECRET:-}" ]]; then
       KEYWORDS_LLM_DOCKER_ARGUMENTS+=(-e "GEMINI_API_SECRET=${GEMINI_API_SECRET}")
@@ -564,7 +561,8 @@ case "$SUBCOMMAND" in
     run_docker \
       "${KEYWORDS_LLM_DOCKER_ARGUMENTS[@]}" \
       "$IMAGE_TAG" \
-      keywords_llm "$SRT_FILEPATH"
+      keywords_llm "$SRT_FILEPATH" \
+      "${KEYWORDS_LLM_CONTAINER_FLAGS[@]}"
     ;;
 
   *)

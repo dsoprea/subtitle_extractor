@@ -5,6 +5,7 @@ import sys
 import vobsub.config.entrypoint.vob_subtitle_extractor
 import vobsub.config.subtitle_keywords_llm
 import vobsub.srt_timing
+import vobsub.subtitle_imdb_mpaa
 import vobsub.subtitle_keywords_llm
 import vobsub.subtitle_tags
 
@@ -16,13 +17,19 @@ def build_argument_parser():
         prog="{prog_name} keywords_llm".format(
             prog_name=vobsub.config.entrypoint.vob_subtitle_extractor.PROG_NAME),
         description=(
-            "Extract general tags, themes, Common Sense Media-style positive "
-            "and negative content notes, and MPAA rating from a scrubbed "
-            "SubRip file via an LLM"))
+            "Extract general tags, themes, and Common Sense Media-style "
+            "positive and negative content notes from a scrubbed SubRip file "
+            "via an LLM; optionally attach official IMDb MPAA fields"))
 
     parser.add_argument(
         "srt_filepath",
         help="Scrubbed SubRip filepath")
+    parser.add_argument(
+        "--imdb-id",
+        metavar="IMDB_ID",
+        help=(
+            "IMDb title ID (tt… or digits); when set, load official "
+            "mpaa_rating and mpaa_explanation from IMDb"))
 
     return parser
 
@@ -92,6 +99,30 @@ def main(argv=None):
     finally:
         vobsub.subtitle_keywords_llm.remove_temporary_directory(
             temporary_directory_path)
+
+    # Never keep LLM-invented MPAA keys; only IMDb may supply them.
+    try:
+        del response_record[
+            vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_MPAA_RATING]
+    except KeyError:
+        pass
+
+    try:
+        del response_record[
+            vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_MPAA_EXPLANATION]
+    except KeyError:
+        pass
+
+    # Official MPAA fields come only from IMDb when --imdb-id is supplied.
+    if arguments.imdb_id is not None:
+        sys.stderr.write(
+            "loading official MPAA fields from IMDb id {imdb_id}...\n".format(
+                imdb_id=arguments.imdb_id))
+        sys.stderr.flush()
+        mpaa_record = \
+            vobsub.subtitle_imdb_mpaa.load_official_mpaa_record_from_imdb_id(
+                arguments.imdb_id)
+        response_record.update(mpaa_record)
 
     sys.stderr.write("writing keywords_llm JSON to stdout...\n")
     sys.stderr.flush()
