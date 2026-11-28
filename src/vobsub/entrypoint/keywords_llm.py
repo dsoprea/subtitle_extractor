@@ -113,6 +113,11 @@ def main(argv=None):
     except KeyError:
         pass
 
+    # Record the exact Gemini instruction text used for this run.
+    response_record[
+        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_PROMPT] = \
+        vobsub.config.subtitle_keywords_llm.KEYWORDS_LLM_PROMPT
+
     # Official MPAA fields come only from IMDb when --imdb-id is supplied.
     if arguments.imdb_id is not None:
         sys.stderr.write(

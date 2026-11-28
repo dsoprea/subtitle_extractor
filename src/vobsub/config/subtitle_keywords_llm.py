@@ -8,6 +8,7 @@ RESPONSE_KEY_TAGS = "tags"
 RESPONSE_KEY_THEMES = "themes"
 RESPONSE_KEY_CONTENT_NEGATIVE = "content_negative"
 RESPONSE_KEY_CONTENT_POSITIVE = "content_positive"
+RESPONSE_KEY_PROMPT = "prompt"
 RESPONSE_KEY_MPAA_RATING = "mpaa_rating"
 RESPONSE_KEY_MPAA_EXPLANATION = "mpaa_explanation"
 

@@ -89,6 +89,7 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
             "content_positive": [
                 "Positive messages: family loyalty.",
             ],
+            "prompt": vobsub.config.subtitle_keywords_llm.KEYWORDS_LLM_PROMPT,
             "tags": ["crime", "drama"],
             "themes": ["white collar crime"],
         }, \
@@ -183,6 +184,7 @@ def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
             "content_positive": [
                 "Positive messages: family loyalty.",
             ],
+            "prompt": vobsub.config.subtitle_keywords_llm.KEYWORDS_LLM_PROMPT,
             "tags": ["crime"],
             "themes": ["vigilante justice"],
         }, \
@@ -276,6 +278,7 @@ def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
             "mpaa_explanation": (
                 "Rated R for strong violence and language throughout"),
             "mpaa_rating": "R",
+            "prompt": vobsub.config.subtitle_keywords_llm.KEYWORDS_LLM_PROMPT,
             "tags": ["crime"],
             "themes": ["vigilante justice"],
         }, \
