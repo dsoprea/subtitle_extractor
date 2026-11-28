@@ -56,13 +56,21 @@ tail -c +1048577 VIDEO_TS/VTS_01_1.VOB | ffprobe -hide_banner -f mpeg -i pipe:0
 
 **Fix in this repo:** Chapter lengths for main-feature trim come from `lsdvd -t TITLE -x` text output (`Chapter: …, Length: …` lines), same as other title metadata paths.
 
+## Merged title SRT early vs HandBrake / continuous title encode
+
+**Symptom:** `per_vob/VTS_01_N.srt` lines up with each standalone `.VOB`, but the merged stdout SRT (e.g. `the_accountant.srt`) is early against a continuous title re-encode (`*.mp4` / HandBrake from `VIDEO_TS` title 1). Opening dialogue often lands at `00:00:00` in the SRT while the matching picture is ~tens of seconds into the file (VOB1 commonly ~39 s).
+
+**Cause:** OCR cues are 0-based at the first subtitle packet in each VOB extract. Standalone VOB playback needs subtitle `start_time` − format `start_time` (video sync). The title-merge path used to add only the cumulative **playback** offset between VOBs and **omitted** that per-VOB sync, so the merged file matched “subtitle-stream local” time, not the continuous video timeline HandBrake emits.
+
+**Fix:** For each VOB segment, shift merge cues by `playback_offset_seconds + video_sync_offset_seconds` (same sync as `per_vob/*.srt`). Re-extract after this change; old merged SRTs stay early.
+
 ## Per-VOB SRT files use local VOB timestamps
 
 **Symptom:** `per_vob/VTS_01_1.srt` cues are tens of seconds early against `VTS_01_1.VOB` in a standalone player (VOB1 often ~39 s).
 
 **Cause:** VobSub OCR timestamps start at the first subtitle packet in the extracted stream (0-based). In many VOBs the DVD subtitle PES stream starts **after** the file's playback origin (`ffprobe` `start_time` on `0x20` minus **format** `start_time` — e.g. VOB1 ≈ 39 s). On continuation VOBs (e.g. `VTS_01_2.VOB`) **video** `start_time` can be hundreds of milliseconds after **format** `start_time`; using video start leaves per-VOB SRT cues early vs embedded subs and many players hide them from file start. Title-merge SRT uses separate title playback offsets; per-VOB files must add this sync offset per file.
 
-**Fix:** `per_vob/*.srt` is OCR repaired with the same **1-hour** max-gap threshold as merged title SRT (collapses DVD PTS resets such as VTS_01_7’s ~25 h jump, which breaks seeking in many players), then shifted by `get_dvd_subtitle_stream_video_sync_offset_seconds()` — subtitle `start_time` minus **format** `start_time` — and trimmed to the same main-feature playback end as merged stdout SRT (lsdvd chapter stub/credits heuristic), capped by probed VOB video duration. Do **not** use the old 60 s per-VOB repair (collapsing real idx gaps makes cues jump ahead vs a DVD player; e.g. VTS_01_4 ~2:00). Merged stdout/title SRT still uses title playback offsets plus 1-hour max-gap repair.
+**Fix:** `per_vob/*.srt` is OCR repaired with the same **1-hour** max-gap threshold as merged title SRT (collapses DVD PTS resets such as VTS_01_7’s ~25 h jump, which breaks seeking in many players), then shifted by `get_dvd_subtitle_stream_video_sync_offset_seconds()` — subtitle `start_time` minus **format** `start_time` — and trimmed to the same main-feature playback end as merged stdout SRT (lsdvd chapter stub/credits heuristic), capped by probed VOB video duration. Do **not** use the old 60 s per-VOB repair (collapsing real idx gaps makes cues jump ahead vs a DVD player; e.g. VTS_01_4 ~2:00). Merged stdout/title SRT uses title playback offsets **plus** the same per-VOB sync, with 1-hour max-gap repair.
 
 ## Totem / GStreamer: external `.srt` on `.vob` breaks after seek
 

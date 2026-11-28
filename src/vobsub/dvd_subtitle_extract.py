@@ -244,12 +244,18 @@ def extract_dvd_subtitle_to_srt(
                         and os.path.getsize(per_vob_srt_filepath) == 0):
                     os.remove(per_vob_srt_filepath)
 
+            # Title-merge timeline = cumulative VOB playback start plus the same
+            # per-VOB subtitle/format sync used for standalone per_vob/*.srt so
+            # cues align with a continuous title encode (HandBrake / ffmpeg).
             vobsub.srt_timing.repair_srt_timestamp_discontinuities(
                 segment_srt_filepath,
                 segment_srt_filepath)
+            title_segment_shift_seconds = (
+                playback_offset_seconds
+                + vob_subtitle_video_sync_offset_seconds)
             vobsub.srt_timing.shift_srt_file_timestamps(
                 segment_srt_filepath,
-                playback_offset_seconds,
+                title_segment_shift_seconds,
                 shifted_segment_srt_filepath)
             shifted_segment_srt_filepaths.append(shifted_segment_srt_filepath)
 
