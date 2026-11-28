@@ -47,12 +47,17 @@ def test_parse_keywords_llm_response_text_accepts_raw_json():
     """parse_keywords_llm_response_text accepts a raw JSON object string."""
 
     response_record = {
-        "tags": ["fraud"],
+        "tags": ["crime", "drama"],
         "themes": ["white collar crime"],
-        "potential_dislike_reasons": "Slow pacing.",
-        "children_appropriateness_reasons": [
-            "Violence may unsettle younger viewers.",
+        "content_negative": [
+            "Violence: a lot of intense fighting and shooting.",
+            "Language: strong language.",
         ],
+        "content_positive": [
+            "Positive messages: loyalty to family.",
+        ],
+        "mpaa_rating": "R",
+        "mpaa_explanation": "Rated R for violence and language.",
     }
     response_text = json.dumps(response_record)
 
@@ -68,12 +73,16 @@ def test_parse_keywords_llm_response_text_strips_markdown_fence():
     """parse_keywords_llm_response_text strips optional markdown JSON fences."""
 
     response_record = {
-        "tags": ["autism"],
+        "tags": ["drama", "family"],
         "themes": ["found family"],
-        "potential_dislike_reasons": "Dense plot.",
-        "children_appropriateness_reasons": [
-            "Mild language.",
+        "content_negative": [
+            "Language: mild language.",
         ],
+        "content_positive": [
+            "Positive role models: caring caregivers.",
+        ],
+        "mpaa_rating": "PG-13",
+        "mpaa_explanation": "Rated PG-13 for thematic material.",
     }
     response_text = "```json\n{body}\n```".format(
         body=json.dumps(response_record))
@@ -92,7 +101,9 @@ def test_parse_keywords_llm_response_text_raises_when_key_missing():
     response_text = json.dumps({
         "tags": ["fraud"],
         "themes": ["crime"],
-        "potential_dislike_reasons": "Slow.",
+        "content_negative": [
+            "Language: strong language.",
+        ],
     })
 
     with pytest.raises(ValueError, match="missing required key"):
@@ -111,12 +122,16 @@ def test_extract_keywords_llm_from_document_text_uses_gemini_file_upload(
         "test-secret")
 
     response_record = {
-        "tags": ["accountant"],
+        "tags": ["crime", "action"],
         "themes": ["corporate crime"],
-        "potential_dislike_reasons": "Violence.",
-        "children_appropriateness_reasons": [
-            "Gun violence.",
+        "content_negative": [
+            "Violence: gun violence.",
         ],
+        "content_positive": [
+            "Positive messages: family loyalty.",
+        ],
+        "mpaa_rating": "R",
+        "mpaa_explanation": "Rated R for strong violence and language.",
     }
 
     mock_uploaded_file = mock.Mock()

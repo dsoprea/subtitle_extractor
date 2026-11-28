@@ -42,6 +42,59 @@ def resolve_llm_provider_name():
             env_name=vobsub.config.subtitle_keywords_llm.GEMINI_API_SECRET_ENV_NAME))
 
 
+def create_gemini_client():
+    """Return a google.genai Client authenticated with GEMINI_API_SECRET."""
+
+    google_genai_module = _load_google_genai_module()
+    gemini_api_secret = os.environ[
+        vobsub.config.subtitle_keywords_llm.GEMINI_API_SECRET_ENV_NAME]
+    client = google_genai_module.Client(api_key=gemini_api_secret)
+
+    return client
+
+
+def write_temporary_dialogue_txt(document_text):
+    """Write dialogue text to a temp .txt file; return directory and filepath."""
+
+    temporary_directory_path = tempfile.mkdtemp(prefix="vobsub_keywords_llm_")
+    document_txt_filepath = os.path.join(
+        temporary_directory_path,
+        "dialogue.txt")
+
+    with open(document_txt_filepath, "w", encoding="utf-8") as handle:
+        handle.write(document_text)
+
+    return temporary_directory_path, document_txt_filepath
+
+
+def remove_temporary_directory(temporary_directory_path):
+    """Remove a temporary directory tree created for keywords_llm."""
+
+    shutil.rmtree(temporary_directory_path, ignore_errors=True)
+
+
+def upload_gemini_dialogue_file(client, document_txt_filepath):
+    """Upload a dialogue text file via the Gemini Files API."""
+
+    uploaded_file = client.files.upload(file=document_txt_filepath)
+
+    return uploaded_file
+
+
+def generate_gemini_keywords_response_text(client, uploaded_file):
+    """Call Gemini generate_content with the prompt and uploaded dialogue file."""
+
+    generate_content_response = client.models.generate_content(
+        model=vobsub.config.subtitle_keywords_llm.GEMINI_MODEL_NAME,
+        contents=[
+            vobsub.config.subtitle_keywords_llm.KEYWORDS_LLM_PROMPT,
+            uploaded_file,
+        ])
+    response_text = generate_content_response.text
+
+    return response_text
+
+
 def parse_keywords_llm_response_text(response_text):
     """Parse and validate the keywords_llm JSON dictionary from model text."""
 
@@ -70,10 +123,14 @@ def parse_keywords_llm_response_text(response_text):
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_TAGS]
     themes_value = response_record[
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_THEMES]
-    potential_dislike_reasons_value = response_record[
-        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_POTENTIAL_DISLIKE_REASONS]
-    children_appropriateness_reasons_value = response_record[
-        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CHILDREN_APPROPRIATENESS_REASONS]
+    content_negative_value = response_record[
+        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CONTENT_NEGATIVE]
+    content_positive_value = response_record[
+        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CONTENT_POSITIVE]
+    mpaa_rating_value = response_record[
+        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_MPAA_RATING]
+    mpaa_explanation_value = response_record[
+        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_MPAA_EXPLANATION]
 
     if not isinstance(tags_value, list):
         raise ValueError("keywords_llm response key 'tags' must be a list")
@@ -81,68 +138,59 @@ def parse_keywords_llm_response_text(response_text):
     if not isinstance(themes_value, list):
         raise ValueError("keywords_llm response key 'themes' must be a list")
 
-    if not isinstance(potential_dislike_reasons_value, str):
+    if not isinstance(content_negative_value, list):
         raise ValueError(
-            "keywords_llm response key 'potential_dislike_reasons' must be a string")
+            "keywords_llm response key 'content_negative' must be a list")
 
-    if not isinstance(children_appropriateness_reasons_value, list):
+    if not isinstance(content_positive_value, list):
         raise ValueError(
-            "keywords_llm response key 'children_appropriateness_reasons' "
-            "must be a list")
+            "keywords_llm response key 'content_positive' must be a list")
+
+    if not isinstance(mpaa_rating_value, str):
+        raise ValueError(
+            "keywords_llm response key 'mpaa_rating' must be a string")
+
+    if not isinstance(mpaa_explanation_value, str):
+        raise ValueError(
+            "keywords_llm response key 'mpaa_explanation' must be a string")
 
     return {
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_TAGS: tags_value,
         vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_THEMES: themes_value,
-        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_POTENTIAL_DISLIKE_REASONS: (
-            potential_dislike_reasons_value),
-        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CHILDREN_APPROPRIATENESS_REASONS: (
-            children_appropriateness_reasons_value),
+        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CONTENT_NEGATIVE: (
+            content_negative_value),
+        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_CONTENT_POSITIVE: (
+            content_positive_value),
+        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_MPAA_RATING: (
+            mpaa_rating_value),
+        vobsub.config.subtitle_keywords_llm.RESPONSE_KEY_MPAA_EXPLANATION: (
+            mpaa_explanation_value),
     }
 
 
-def _extract_keywords_llm_with_gemini(document_text):
-    """Upload dialogue text to Gemini and return the validated JSON dictionary."""
+def extract_keywords_llm_from_document_text(document_text):
+    """Return tags/themes/content/MPAA JSON for contiguous subtitle text."""
 
-    google_genai_module = _load_google_genai_module()
-    gemini_api_secret = os.environ[
-        vobsub.config.subtitle_keywords_llm.GEMINI_API_SECRET_ENV_NAME]
-    client = google_genai_module.Client(api_key=gemini_api_secret)
+    provider_name = resolve_llm_provider_name()
 
-    # Persist contiguous dialogue to a temp file for the Files API attachment.
-    temporary_directory_path = tempfile.mkdtemp(prefix="vobsub_keywords_llm_")
-    document_txt_filepath = os.path.join(
-        temporary_directory_path,
-        "dialogue.txt")
+    if provider_name != vobsub.config.subtitle_keywords_llm.LLM_PROVIDER_GEMINI:
+        raise ValueError(
+            "unsupported LLM provider {provider_name!r}".format(
+                provider_name=provider_name))
+
+    client = create_gemini_client()
+    temporary_directory_path, document_txt_filepath = \
+        write_temporary_dialogue_txt(document_text)
 
     try:
-        with open(document_txt_filepath, "w", encoding="utf-8") as handle:
-            handle.write(document_text)
-
-        uploaded_file = client.files.upload(file=document_txt_filepath)
-        generate_content_response = client.models.generate_content(
-            model=vobsub.config.subtitle_keywords_llm.GEMINI_MODEL_NAME,
-            contents=[
-                vobsub.config.subtitle_keywords_llm.KEYWORDS_LLM_PROMPT,
-                uploaded_file,
-            ])
-        response_text = generate_content_response.text
+        uploaded_file = upload_gemini_dialogue_file(
+            client,
+            document_txt_filepath)
+        response_text = generate_gemini_keywords_response_text(
+            client,
+            uploaded_file)
         response_record = parse_keywords_llm_response_text(response_text)
 
         return response_record
     finally:
-        shutil.rmtree(temporary_directory_path, ignore_errors=True)
-
-
-def extract_keywords_llm_from_document_text(document_text):
-    """Return tags/themes/dislike/children JSON for contiguous subtitle text."""
-
-    provider_name = resolve_llm_provider_name()
-
-    if provider_name == vobsub.config.subtitle_keywords_llm.LLM_PROVIDER_GEMINI:
-        response_record = _extract_keywords_llm_with_gemini(document_text)
-
-        return response_record
-
-    raise ValueError(
-        "unsupported LLM provider {provider_name!r}".format(
-            provider_name=provider_name))
+        remove_temporary_directory(temporary_directory_path)

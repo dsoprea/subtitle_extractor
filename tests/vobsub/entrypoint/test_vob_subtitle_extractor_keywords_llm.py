@@ -2,19 +2,33 @@ import io
 import json
 from unittest import mock
 
+import vobsub.config.subtitle_keywords_llm
 import vobsub.entrypoint.keywords_llm
 
 
 @mock.patch("vobsub.entrypoint.keywords_llm.sys.stdout.flush")
 @mock.patch("vobsub.entrypoint.keywords_llm.sys.stdout", new_callable=io.StringIO)
-@mock.patch(
-    "vobsub.subtitle_keywords_llm.extract_keywords_llm_from_document_text")
+@mock.patch("vobsub.entrypoint.keywords_llm.sys.stderr", new_callable=io.StringIO)
+@mock.patch("vobsub.subtitle_keywords_llm.remove_temporary_directory")
+@mock.patch("vobsub.subtitle_keywords_llm.parse_keywords_llm_response_text")
+@mock.patch("vobsub.subtitle_keywords_llm.generate_gemini_keywords_response_text")
+@mock.patch("vobsub.subtitle_keywords_llm.upload_gemini_dialogue_file")
+@mock.patch("vobsub.subtitle_keywords_llm.write_temporary_dialogue_txt")
+@mock.patch("vobsub.subtitle_keywords_llm.create_gemini_client")
+@mock.patch("vobsub.subtitle_keywords_llm.resolve_llm_provider_name")
 @mock.patch("vobsub.subtitle_tags.build_document_text_from_cue_records")
 @mock.patch("vobsub.srt_timing.load_srt_cue_records_from_filepath")
 def test_keywords_llm_main_writes_json_dictionary_to_stdout(
         mock_load_srt_cue_records_from_filepath,
         mock_build_document_text_from_cue_records,
-        mock_extract_keywords_llm_from_document_text,
+        mock_resolve_llm_provider_name,
+        mock_create_gemini_client,
+        mock_write_temporary_dialogue_txt,
+        mock_upload_gemini_dialogue_file,
+        mock_generate_gemini_keywords_response_text,
+        mock_parse_keywords_llm_response_text,
+        mock_remove_temporary_directory,
+        mock_stderr,
         mock_stdout,
         mock_stdout_flush):
     """keywords_llm subcommand writes the LLM JSON dictionary to stdout."""
@@ -25,12 +39,27 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
     ]
     mock_load_srt_cue_records_from_filepath.return_value = cue_records
     mock_build_document_text_from_cue_records.return_value = "Hello.\nWorld."
-    mock_extract_keywords_llm_from_document_text.return_value = {
-        "children_appropriateness_reasons": [
-            "Violence.",
+    mock_resolve_llm_provider_name.return_value = \
+        vobsub.config.subtitle_keywords_llm.LLM_PROVIDER_GEMINI
+    mock_client = mock.Mock()
+    mock_create_gemini_client.return_value = mock_client
+    mock_write_temporary_dialogue_txt.return_value = (
+        "/tmp/vobsub_keywords_llm_abc",
+        "/tmp/vobsub_keywords_llm_abc/dialogue.txt",
+    )
+    mock_uploaded_file = mock.Mock()
+    mock_upload_gemini_dialogue_file.return_value = mock_uploaded_file
+    mock_generate_gemini_keywords_response_text.return_value = "{}"
+    mock_parse_keywords_llm_response_text.return_value = {
+        "content_negative": [
+            "Violence: intense fighting.",
         ],
-        "potential_dislike_reasons": "Slow pacing.",
-        "tags": ["fraud"],
+        "content_positive": [
+            "Positive messages: family loyalty.",
+        ],
+        "mpaa_explanation": "Rated R for violence and language.",
+        "mpaa_rating": "R",
+        "tags": ["crime", "drama"],
         "themes": ["white collar crime"],
     }
 
@@ -45,17 +74,39 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
         "/path/to/scrubbed.srt")
     mock_build_document_text_from_cue_records.assert_called_once_with(
         cue_records)
-    mock_extract_keywords_llm_from_document_text.assert_called_once_with(
-        "Hello.\nWorld.")
+    mock_upload_gemini_dialogue_file.assert_called_once_with(
+        mock_client,
+        "/tmp/vobsub_keywords_llm_abc/dialogue.txt")
+    mock_generate_gemini_keywords_response_text.assert_called_once_with(
+        mock_client,
+        mock_uploaded_file)
+    mock_remove_temporary_directory.assert_called_once_with(
+        "/tmp/vobsub_keywords_llm_abc")
     parsed_output = json.loads(mock_stdout.getvalue())
     assert \
         parsed_output == {
-            "children_appropriateness_reasons": [
-                "Violence.",
+            "content_negative": [
+                "Violence: intense fighting.",
             ],
-            "potential_dislike_reasons": "Slow pacing.",
-            "tags": ["fraud"],
+            "content_positive": [
+                "Positive messages: family loyalty.",
+            ],
+            "mpaa_explanation": "Rated R for violence and language.",
+            "mpaa_rating": "R",
+            "tags": ["crime", "drama"],
             "themes": ["white collar crime"],
         }, \
         "stdout should be the sorted-keys JSON dictionary from the LLM"
-    mock_stdout_flush.assert_called_once()
+    stderr_text = mock_stderr.getvalue()
+    assert \
+        "loading SubRip cues from /path/to/scrubbed.srt..." in stderr_text, \
+        "stderr should report SRT loading"
+    assert \
+        "uploading dialogue attachment to Gemini..." in stderr_text, \
+        "stderr should report Gemini upload"
+    assert \
+        "generating keywords with Gemini model {model_name}...".format(
+            model_name=vobsub.config.subtitle_keywords_llm.GEMINI_MODEL_NAME) \
+        in stderr_text, \
+        "stderr should report Gemini generation with the configured model"
+    mock_stdout_flush.assert_called()
