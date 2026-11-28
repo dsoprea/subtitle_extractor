@@ -130,6 +130,91 @@ def test_build_profanity_word_counts_from_cue_records_returns_empty_dict_for_cle
     assert word_counts_by_profanity_word == {}
 
 
+@mock.patch("vobsub.subtitle_profanity._get_default_profanity_context")
+@mock.patch("vobsub.cli_progress.StderrProgressBar")
+def test_scan_profanity_from_cue_records_advances_progress_bar_per_cue(
+        mock_stderr_progress_bar_class,
+        mock_get_default_profanity_context):
+    """scan_profanity_from_cue_records advances tqdm once per cue when enabled."""
+
+    mock_get_default_profanity_context.return_value = _build_test_profanity_context()
+    progress_bar = mock.Mock()
+    mock_stderr_progress_bar_class.return_value = progress_bar
+    cue_records = [
+        {
+            "cue_number": 1,
+            "start_second_absolute": 1.0,
+            "stop_second_absolute": 2.0,
+            "text": "What the damn hell.",
+        },
+        {
+            "cue_number": 2,
+            "start_second_absolute": 3.0,
+            "stop_second_absolute": 4.0,
+            "text": "Clean line.",
+        },
+    ]
+
+    word_counts_by_profanity_word, profanity_cue_records = \
+        vobsub.subtitle_profanity.scan_profanity_from_cue_records(
+            cue_records,
+            show_progress=True)
+
+    assert word_counts_by_profanity_word == {
+        "damn": 1,
+        "hell": 1,
+    }
+    assert profanity_cue_records == [{
+        "cue_number": 1,
+        "start_seconds": 1.0,
+        "stop_seconds": 2.0,
+        "words": ["damn", "hell"],
+    }]
+    mock_stderr_progress_bar_class.assert_called_once_with(2)
+    assert progress_bar.advance.call_args_list == [
+        mock.call("cue 1"),
+        mock.call("cue 2"),
+    ]
+    progress_bar.finish.assert_called_once_with()
+
+
+def test_format_offset_label_formats_hours_minutes_seconds_milliseconds():
+    """format_offset_label returns HH:MM:SS.mmm for playback offsets."""
+
+    offset_label = vobsub.subtitle_profanity.format_offset_label(780.667)
+
+    assert offset_label == "00:13:00.667"
+
+
+def test_format_profanity_cue_records_table_sorts_by_start_offset():
+    """format_profanity_cue_records_table sorts rows by start_seconds."""
+
+    table_text = vobsub.subtitle_profanity.format_profanity_cue_records_table([
+        {
+            "cue_number": 2,
+            "start_seconds": 780.667,
+            "stop_seconds": 782.0,
+            "words": ["hell"],
+        },
+        {
+            "cue_number": 1,
+            "start_seconds": 1.5,
+            "stop_seconds": 2.25,
+            "words": ["damn", "hell"],
+        },
+    ])
+
+    assert "Cue" in table_text
+    assert "Time Offset" in table_text
+    assert "Stop" in table_text
+    assert "Words" in table_text
+    assert "00:00:01.500" in table_text
+    assert "00:00:02.250" in table_text
+    assert "00:13:00.667" in table_text
+    assert "damn, hell" in table_text
+    assert table_text.index("00:00:01.500") < table_text.index("00:13:00.667")
+
+
 def test_format_profanity_cue_records_jsonl_returns_empty_string_for_no_records():
     """format_profanity_cue_records_jsonl returns an empty string for no records."""
 

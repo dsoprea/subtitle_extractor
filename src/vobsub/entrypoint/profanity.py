@@ -23,6 +23,10 @@ def build_argument_parser():
     parser.add_argument(
         "--output-path",
         help="Write profanity cue records to OUTPUT_PATH/profanity.jsonl")
+    parser.add_argument(
+        "--table",
+        action="store_true",
+        help="Print profane cues as a table sorted by time offset")
 
     return parser
 
@@ -36,15 +40,15 @@ def main(argv=None):
     else:
         arguments = parser.parse_args(argv)
 
+    # Load cues, then scan once with a stderr tqdm bar for word totals and hits.
     cue_records = vobsub.srt_timing.load_srt_cue_records_from_filepath(
         arguments.srt_filepath)
-    word_counts_by_profanity_word = \
-        vobsub.subtitle_profanity.build_profanity_word_counts_from_cue_records(
-            cue_records)
-    profanity_cue_records = \
-        vobsub.subtitle_profanity.build_profanity_cue_records_from_cue_records(
-            cue_records)
+    word_counts_by_profanity_word, profanity_cue_records = \
+        vobsub.subtitle_profanity.scan_profanity_from_cue_records(
+            cue_records,
+            show_progress=True)
 
+    # Optional JSONL side output for downstream tooling.
     if arguments.output_path is not None:
         os.makedirs(arguments.output_path, exist_ok=True)
         profanity_jsonl_filepath = os.path.join(
@@ -55,6 +59,16 @@ def main(argv=None):
 
         with open(profanity_jsonl_filepath, "w", encoding="utf-8") as handle:
             handle.write(jsonl_text)
+
+    # Table mode lists each profane cue by offset; default is word-count JSON.
+    if arguments.table:
+        table_text = vobsub.subtitle_profanity.format_profanity_cue_records_table(
+            profanity_cue_records)
+        sys.stdout.write(table_text)
+        sys.stdout.write("\n\n")
+        sys.stdout.flush()
+
+        return 0
 
     json_text = json.dumps(
         word_counts_by_profanity_word,
