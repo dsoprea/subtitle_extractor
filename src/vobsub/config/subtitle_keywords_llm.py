@@ -3,6 +3,7 @@
 GEMINI_API_SECRET_ENV_NAME = "GEMINI_API_SECRET"
 GEMINI_MODEL_NAME = "gemini-3.8-flash"
 LLM_PROVIDER_GEMINI = "gemini"
+TAGS_VOCABULARY_RELATIVE_FILEPATH = "asset/tags.txt"
 
 RESPONSE_KEY_TAGS = "tags"
 RESPONSE_KEY_THEMES = "themes"
@@ -21,12 +22,14 @@ REQUIRED_RESPONSE_KEYS = (
 
 KEYWORDS_LLM_PROMPT = \
     "You are analyzing a movie from its contiguous subtitle dialogue text " \
-    "attached as a file. Respond with a single JSON object only (no markdown " \
-    "fences, no commentary) using exactly these keys:\n" \
-    "- \"tags\": a JSON array of very simple, general genre and topic labels " \
-    "(for example \"crime\", \"action\", \"family\", \"drama\") that many " \
-    "similar movies would also receive; prefer broad overlapping tags over " \
-    "specific plot details, character names, or unique story beats\n" \
+    "attached as a file, plus a tags vocabulary file also attached. Respond " \
+    "with a single JSON object only (no markdown fences, no commentary) " \
+    "using exactly these keys:\n" \
+    "- \"tags\": a JSON array of labels chosen exclusively from the attached " \
+    "tags vocabulary file; copy each selected label verbatim; do not invent " \
+    "tags that are not in that file; prefer broad overlapping labels that " \
+    "many similar movies would also receive over specific plot details, " \
+    "character names, or unique story beats\n" \
     "- \"themes\": a JSON array of recurring theme phrase strings\n" \
     "- \"content_negative\": a JSON array of short strings summarizing " \
     "concerning content in the style of Common Sense Media's parental " \

@@ -12,7 +12,8 @@ import vobsub.entrypoint.keywords_llm
 @mock.patch("vobsub.subtitle_keywords_llm.remove_temporary_directory")
 @mock.patch("vobsub.subtitle_keywords_llm.parse_keywords_llm_response_text")
 @mock.patch("vobsub.subtitle_keywords_llm.generate_gemini_keywords_response_text")
-@mock.patch("vobsub.subtitle_keywords_llm.upload_gemini_dialogue_file")
+@mock.patch("vobsub.subtitle_keywords_llm.upload_gemini_file")
+@mock.patch("vobsub.subtitle_keywords_llm.resolve_tags_vocabulary_filepath")
 @mock.patch("vobsub.subtitle_keywords_llm.write_temporary_dialogue_txt")
 @mock.patch("vobsub.subtitle_keywords_llm.create_gemini_client")
 @mock.patch("vobsub.subtitle_keywords_llm.resolve_llm_provider_name")
@@ -24,7 +25,8 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
         mock_resolve_llm_provider_name,
         mock_create_gemini_client,
         mock_write_temporary_dialogue_txt,
-        mock_upload_gemini_dialogue_file,
+        mock_resolve_tags_vocabulary_filepath,
+        mock_upload_gemini_file,
         mock_generate_gemini_keywords_response_text,
         mock_parse_keywords_llm_response_text,
         mock_remove_temporary_directory,
@@ -43,12 +45,18 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
         vobsub.config.subtitle_keywords_llm.LLM_PROVIDER_GEMINI
     mock_client = mock.Mock()
     mock_create_gemini_client.return_value = mock_client
+    mock_resolve_tags_vocabulary_filepath.return_value = \
+        "/project/asset/tags.txt"
     mock_write_temporary_dialogue_txt.return_value = (
         "/tmp/vobsub_keywords_llm_abc",
         "/tmp/vobsub_keywords_llm_abc/dialogue.txt",
     )
-    mock_uploaded_file = mock.Mock()
-    mock_upload_gemini_dialogue_file.return_value = mock_uploaded_file
+    mock_uploaded_dialogue_file = mock.Mock(name="dialogue")
+    mock_uploaded_tags_vocabulary_file = mock.Mock(name="tags")
+    mock_upload_gemini_file.side_effect = [
+        mock_uploaded_dialogue_file,
+        mock_uploaded_tags_vocabulary_file,
+    ]
     mock_generate_gemini_keywords_response_text.return_value = "{}"
     mock_parse_keywords_llm_response_text.return_value = {
         "content_negative": [
@@ -72,12 +80,21 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
         "/path/to/scrubbed.srt")
     mock_build_document_text_from_cue_records.assert_called_once_with(
         cue_records)
-    mock_upload_gemini_dialogue_file.assert_called_once_with(
-        mock_client,
-        "/tmp/vobsub_keywords_llm_abc/dialogue.txt")
+    mock_resolve_tags_vocabulary_filepath.assert_called_once_with()
+    assert \
+        mock_upload_gemini_file.call_args_list == [
+            mock.call(
+                mock_client,
+                "/tmp/vobsub_keywords_llm_abc/dialogue.txt"),
+            mock.call(
+                mock_client,
+                "/project/asset/tags.txt"),
+        ], \
+        "keywords_llm should upload dialogue then tags vocabulary"
     mock_generate_gemini_keywords_response_text.assert_called_once_with(
         mock_client,
-        mock_uploaded_file)
+        mock_uploaded_dialogue_file,
+        mock_uploaded_tags_vocabulary_file)
     mock_remove_temporary_directory.assert_called_once_with(
         "/tmp/vobsub_keywords_llm_abc")
     parsed_output = json.loads(mock_stdout.getvalue())
@@ -100,7 +117,11 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
         "stderr should report SRT loading"
     assert \
         "uploading dialogue attachment to Gemini..." in stderr_text, \
-        "stderr should report Gemini upload"
+        "stderr should report Gemini dialogue upload"
+    assert \
+        "uploading tags vocabulary attachment from /project/asset/tags.txt..." \
+        in stderr_text, \
+        "stderr should report Gemini tags vocabulary upload"
     assert \
         "generating keywords with Gemini model {model_name}...".format(
             model_name=vobsub.config.subtitle_keywords_llm.GEMINI_MODEL_NAME) \
@@ -115,7 +136,8 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
 @mock.patch("vobsub.subtitle_keywords_llm.remove_temporary_directory")
 @mock.patch("vobsub.subtitle_keywords_llm.parse_keywords_llm_response_text")
 @mock.patch("vobsub.subtitle_keywords_llm.generate_gemini_keywords_response_text")
-@mock.patch("vobsub.subtitle_keywords_llm.upload_gemini_dialogue_file")
+@mock.patch("vobsub.subtitle_keywords_llm.upload_gemini_file")
+@mock.patch("vobsub.subtitle_keywords_llm.resolve_tags_vocabulary_filepath")
 @mock.patch("vobsub.subtitle_keywords_llm.write_temporary_dialogue_txt")
 @mock.patch("vobsub.subtitle_keywords_llm.create_gemini_client")
 @mock.patch("vobsub.subtitle_keywords_llm.resolve_llm_provider_name")
@@ -127,7 +149,8 @@ def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
         mock_resolve_llm_provider_name,
         mock_create_gemini_client,
         mock_write_temporary_dialogue_txt,
-        mock_upload_gemini_dialogue_file,
+        mock_resolve_tags_vocabulary_filepath,
+        mock_upload_gemini_file,
         mock_generate_gemini_keywords_response_text,
         mock_parse_keywords_llm_response_text,
         mock_remove_temporary_directory,
@@ -143,11 +166,16 @@ def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
     mock_resolve_llm_provider_name.return_value = \
         vobsub.config.subtitle_keywords_llm.LLM_PROVIDER_GEMINI
     mock_create_gemini_client.return_value = mock.Mock()
+    mock_resolve_tags_vocabulary_filepath.return_value = \
+        "/project/asset/tags.txt"
     mock_write_temporary_dialogue_txt.return_value = (
         "/tmp/vobsub_keywords_llm_abc",
         "/tmp/vobsub_keywords_llm_abc/dialogue.txt",
     )
-    mock_upload_gemini_dialogue_file.return_value = mock.Mock()
+    mock_upload_gemini_file.side_effect = [
+        mock.Mock(name="dialogue"),
+        mock.Mock(name="tags"),
+    ]
     mock_generate_gemini_keywords_response_text.return_value = "{}"
     mock_parse_keywords_llm_response_text.return_value = {
         "content_negative": [
@@ -204,7 +232,8 @@ def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
 @mock.patch("vobsub.subtitle_keywords_llm.remove_temporary_directory")
 @mock.patch("vobsub.subtitle_keywords_llm.parse_keywords_llm_response_text")
 @mock.patch("vobsub.subtitle_keywords_llm.generate_gemini_keywords_response_text")
-@mock.patch("vobsub.subtitle_keywords_llm.upload_gemini_dialogue_file")
+@mock.patch("vobsub.subtitle_keywords_llm.upload_gemini_file")
+@mock.patch("vobsub.subtitle_keywords_llm.resolve_tags_vocabulary_filepath")
 @mock.patch("vobsub.subtitle_keywords_llm.write_temporary_dialogue_txt")
 @mock.patch("vobsub.subtitle_keywords_llm.create_gemini_client")
 @mock.patch("vobsub.subtitle_keywords_llm.resolve_llm_provider_name")
@@ -216,7 +245,8 @@ def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
         mock_resolve_llm_provider_name,
         mock_create_gemini_client,
         mock_write_temporary_dialogue_txt,
-        mock_upload_gemini_dialogue_file,
+        mock_resolve_tags_vocabulary_filepath,
+        mock_upload_gemini_file,
         mock_generate_gemini_keywords_response_text,
         mock_parse_keywords_llm_response_text,
         mock_remove_temporary_directory,
@@ -233,11 +263,16 @@ def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
     mock_resolve_llm_provider_name.return_value = \
         vobsub.config.subtitle_keywords_llm.LLM_PROVIDER_GEMINI
     mock_create_gemini_client.return_value = mock.Mock()
+    mock_resolve_tags_vocabulary_filepath.return_value = \
+        "/project/asset/tags.txt"
     mock_write_temporary_dialogue_txt.return_value = (
         "/tmp/vobsub_keywords_llm_abc",
         "/tmp/vobsub_keywords_llm_abc/dialogue.txt",
     )
-    mock_upload_gemini_dialogue_file.return_value = mock.Mock()
+    mock_upload_gemini_file.side_effect = [
+        mock.Mock(name="dialogue"),
+        mock.Mock(name="tags"),
+    ]
     mock_generate_gemini_keywords_response_text.return_value = "{}"
     mock_parse_keywords_llm_response_text.return_value = {
         "content_negative": [

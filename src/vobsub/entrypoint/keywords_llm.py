@@ -17,9 +17,10 @@ def build_argument_parser():
         prog="{prog_name} keywords_llm".format(
             prog_name=vobsub.config.entrypoint.vob_subtitle_extractor.PROG_NAME),
         description=(
-            "Extract general tags, themes, and Common Sense Media-style "
-            "positive and negative content notes from a scrubbed SubRip file "
-            "via an LLM; optionally attach official IMDb MPAA fields"))
+            "Extract tags (exclusively from asset/tags.txt), themes, and "
+            "Common Sense Media-style positive and negative content notes "
+            "from a scrubbed SubRip file via an LLM; optionally attach "
+            "official IMDb MPAA fields"))
 
     parser.add_argument(
         "srt_filepath",
@@ -70,6 +71,11 @@ def main(argv=None):
     sys.stderr.flush()
     client = vobsub.subtitle_keywords_llm.create_gemini_client()
 
+    sys.stderr.write("resolving tags vocabulary filepath...\n")
+    sys.stderr.flush()
+    tags_vocabulary_filepath = \
+        vobsub.subtitle_keywords_llm.resolve_tags_vocabulary_filepath()
+
     sys.stderr.write("writing temporary dialogue attachment...\n")
     sys.stderr.flush()
     temporary_directory_path, document_txt_filepath = \
@@ -78,9 +84,18 @@ def main(argv=None):
     try:
         sys.stderr.write("uploading dialogue attachment to Gemini...\n")
         sys.stderr.flush()
-        uploaded_file = vobsub.subtitle_keywords_llm.upload_gemini_dialogue_file(
+        uploaded_dialogue_file = vobsub.subtitle_keywords_llm.upload_gemini_file(
             client,
             document_txt_filepath)
+
+        sys.stderr.write(
+            "uploading tags vocabulary attachment from {tags_vocabulary_filepath}...\n".format(
+                tags_vocabulary_filepath=tags_vocabulary_filepath))
+        sys.stderr.flush()
+        uploaded_tags_vocabulary_file = \
+            vobsub.subtitle_keywords_llm.upload_gemini_file(
+                client,
+                tags_vocabulary_filepath)
 
         sys.stderr.write(
             "generating keywords with Gemini model {model_name}...\n".format(
@@ -89,7 +104,8 @@ def main(argv=None):
         response_text = \
             vobsub.subtitle_keywords_llm.generate_gemini_keywords_response_text(
                 client,
-                uploaded_file)
+                uploaded_dialogue_file,
+                uploaded_tags_vocabulary_file)
 
         sys.stderr.write("parsing LLM JSON response...\n")
         sys.stderr.flush()

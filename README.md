@@ -120,7 +120,7 @@ vob_subtitle_extractor keywords_llm /path/to/scrubbed.srt
 vob_subtitle_extractor keywords_llm /path/to/scrubbed.srt --imdb-id tt2140479
 ```
 
-Stdout is a JSON object with general overlapping `tags`, `themes`, Common Sense Media-style `content_negative` and `content_positive`, and the `prompt` string sent to Gemini. Pass **`--imdb-id IMDB_ID`** to add official `mpaa_rating` and `mpaa_explanation` from IMDb. Requires the **`keywords_llm`** optional extra locally (`pip install -e ".[keywords_llm]"`) and **`GEMINI_API_SECRET`**; included in the Docker image (`./script/run.sh keywords_llm` forwards the secret when set, and extra flags such as `--imdb-id`).
+Stdout is a JSON object with `tags` chosen exclusively from the attached `asset/tags.txt` vocabulary, `themes`, Common Sense Media-style `content_negative` and `content_positive`, and the `prompt` string sent to Gemini. Pass **`--imdb-id IMDB_ID`** to add official `mpaa_rating` and `mpaa_explanation` from IMDb. Requires the **`keywords_llm`** optional extra locally (`pip install -e ".[keywords_llm]"`) and **`GEMINI_API_SECRET`**; included in the Docker image (`./script/run.sh keywords_llm` forwards the secret when set, and extra flags such as `--imdb-id`).
 
 ## Input examples
 

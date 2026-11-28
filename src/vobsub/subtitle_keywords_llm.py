@@ -53,6 +53,35 @@ def create_gemini_client():
     return client
 
 
+def resolve_tags_vocabulary_filepath():
+    """Return the absolute filepath of asset/tags.txt under the project root."""
+
+    # Walk ancestors of this module looking for asset/tags.txt.
+    search_directory_path = os.path.dirname(os.path.abspath(__file__))
+    relative_filepath = \
+        vobsub.config.subtitle_keywords_llm.TAGS_VOCABULARY_RELATIVE_FILEPATH
+    module_directory_path = search_directory_path
+
+    while True:
+        candidate_filepath = os.path.join(
+            search_directory_path,
+            relative_filepath)
+        if os.path.isfile(candidate_filepath):
+            return candidate_filepath
+
+        parent_directory_path = os.path.dirname(search_directory_path)
+        if parent_directory_path == search_directory_path:
+            break
+
+        search_directory_path = parent_directory_path
+
+    raise FileNotFoundError(
+        "tags vocabulary file not found; expected {relative_filepath} under a "
+        "parent of {module_directory_path}".format(
+            relative_filepath=relative_filepath,
+            module_directory_path=module_directory_path))
+
+
 def write_temporary_dialogue_txt(document_text):
     """Write dialogue text to a temp .txt file; return directory and filepath."""
 
@@ -73,22 +102,26 @@ def remove_temporary_directory(temporary_directory_path):
     shutil.rmtree(temporary_directory_path, ignore_errors=True)
 
 
-def upload_gemini_dialogue_file(client, document_txt_filepath):
-    """Upload a dialogue text file via the Gemini Files API."""
+def upload_gemini_file(client, filepath):
+    """Upload a text file via the Gemini Files API."""
 
-    uploaded_file = client.files.upload(file=document_txt_filepath)
+    uploaded_file = client.files.upload(file=filepath)
 
     return uploaded_file
 
 
-def generate_gemini_keywords_response_text(client, uploaded_file):
-    """Call Gemini generate_content with the prompt and uploaded dialogue file."""
+def generate_gemini_keywords_response_text(
+        client,
+        uploaded_dialogue_file,
+        uploaded_tags_vocabulary_file):
+    """Call Gemini generate_content with prompt, dialogue, and tags vocabulary."""
 
     generate_content_response = client.models.generate_content(
         model=vobsub.config.subtitle_keywords_llm.GEMINI_MODEL_NAME,
         contents=[
             vobsub.config.subtitle_keywords_llm.KEYWORDS_LLM_PROMPT,
-            uploaded_file,
+            uploaded_dialogue_file,
+            uploaded_tags_vocabulary_file,
         ])
     response_text = generate_content_response.text
 
@@ -163,16 +196,21 @@ def extract_keywords_llm_from_document_text(document_text):
                 provider_name=provider_name))
 
     client = create_gemini_client()
+    tags_vocabulary_filepath = resolve_tags_vocabulary_filepath()
     temporary_directory_path, document_txt_filepath = \
         write_temporary_dialogue_txt(document_text)
 
     try:
-        uploaded_file = upload_gemini_dialogue_file(
+        uploaded_dialogue_file = upload_gemini_file(
             client,
             document_txt_filepath)
+        uploaded_tags_vocabulary_file = upload_gemini_file(
+            client,
+            tags_vocabulary_filepath)
         response_text = generate_gemini_keywords_response_text(
             client,
-            uploaded_file)
+            uploaded_dialogue_file,
+            uploaded_tags_vocabulary_file)
         response_record = parse_keywords_llm_response_text(response_text)
 
         return response_record

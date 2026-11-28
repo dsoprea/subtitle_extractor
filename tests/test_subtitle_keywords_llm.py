@@ -1,4 +1,5 @@
 import json
+import os
 from unittest import mock
 
 import pytest
@@ -41,6 +42,23 @@ def test_resolve_llm_provider_name_raises_when_secret_empty(monkeypatch):
 
     with pytest.raises(ValueError, match="no LLM provider configured"):
         vobsub.subtitle_keywords_llm.resolve_llm_provider_name()
+
+
+def test_resolve_tags_vocabulary_filepath_finds_asset_tags_txt():
+    """resolve_tags_vocabulary_filepath returns the project asset/tags.txt."""
+
+    tags_vocabulary_filepath = \
+        vobsub.subtitle_keywords_llm.resolve_tags_vocabulary_filepath()
+
+    assert \
+        os.path.isfile(tags_vocabulary_filepath), \
+        "resolved tags vocabulary filepath should exist"
+    assert \
+        os.path.basename(tags_vocabulary_filepath) == "tags.txt", \
+        "resolved basename should be tags.txt"
+    assert \
+        os.path.basename(os.path.dirname(tags_vocabulary_filepath)) == "asset", \
+        "resolved parent directory should be asset"
 
 
 def test_parse_keywords_llm_response_text_accepts_raw_json():
@@ -107,15 +125,24 @@ def test_parse_keywords_llm_response_text_raises_when_key_missing():
             response_text)
 
 
+@mock.patch("vobsub.subtitle_keywords_llm.resolve_tags_vocabulary_filepath")
 @mock.patch("vobsub.subtitle_keywords_llm._load_google_genai_module")
 def test_extract_keywords_llm_from_document_text_uses_gemini_file_upload(
         mock_load_google_genai_module,
-        monkeypatch):
-    """extract_keywords_llm_from_document_text uploads dialogue and parses JSON."""
+        mock_resolve_tags_vocabulary_filepath,
+        monkeypatch,
+        tmp_path):
+    """extract_keywords_llm_from_document_text uploads dialogue and tags."""
 
     monkeypatch.setenv(
         vobsub.config.subtitle_keywords_llm.GEMINI_API_SECRET_ENV_NAME,
         "test-secret")
+
+    tags_vocabulary_filepath = os.path.join(str(tmp_path), "tags.txt")
+    with open(tags_vocabulary_filepath, "w", encoding="utf-8") as handle:
+        handle.write("action\ncrime\n")
+
+    mock_resolve_tags_vocabulary_filepath.return_value = tags_vocabulary_filepath
 
     response_record = {
         "tags": ["crime", "action"],
@@ -128,12 +155,16 @@ def test_extract_keywords_llm_from_document_text_uses_gemini_file_upload(
         ],
     }
 
-    mock_uploaded_file = mock.Mock()
+    mock_uploaded_dialogue_file = mock.Mock(name="dialogue")
+    mock_uploaded_tags_vocabulary_file = mock.Mock(name="tags")
     mock_generate_content_response = mock.Mock()
     mock_generate_content_response.text = json.dumps(response_record)
 
     mock_files = mock.Mock()
-    mock_files.upload.return_value = mock_uploaded_file
+    mock_files.upload.side_effect = [
+        mock_uploaded_dialogue_file,
+        mock_uploaded_tags_vocabulary_file,
+    ]
     mock_models = mock.Mock()
     mock_models.generate_content.return_value = mock_generate_content_response
     mock_client = mock.Mock()
@@ -153,7 +184,9 @@ def test_extract_keywords_llm_from_document_text_uses_gemini_file_upload(
         "gemini extract should return the validated JSON dictionary"
     mock_google_genai_module.Client.assert_called_once_with(
         api_key="test-secret")
-    mock_files.upload.assert_called_once()
+    assert \
+        mock_files.upload.call_count == 2, \
+        "gemini extract should upload dialogue and tags vocabulary files"
     mock_models.generate_content.assert_called_once()
     generate_content_kwargs = mock_models.generate_content.call_args.kwargs
     assert \
@@ -165,5 +198,9 @@ def test_extract_keywords_llm_from_document_text_uses_gemini_file_upload(
         vobsub.config.subtitle_keywords_llm.KEYWORDS_LLM_PROMPT, \
         "generate_content should include the keywords_llm prompt"
     assert \
-        generate_content_kwargs["contents"][1] is mock_uploaded_file, \
+        generate_content_kwargs["contents"][1] is mock_uploaded_dialogue_file, \
         "generate_content should attach the uploaded dialogue file"
+    assert \
+        generate_content_kwargs["contents"][2] is \
+        mock_uploaded_tags_vocabulary_file, \
+        "generate_content should attach the uploaded tags vocabulary file"
