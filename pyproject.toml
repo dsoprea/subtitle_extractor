@@ -20,10 +20,6 @@ tags = [
 profanity = [
     "better-profanity>=0.7",
 ]
-keywords_llm = [
-    "google-genai>=1.0",
-    "imdbinfo>=0.16",
-]
 dev = [
     "pytest>=8.0",
 ]

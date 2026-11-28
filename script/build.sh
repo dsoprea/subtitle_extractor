@@ -48,8 +48,7 @@ export_editable_project_requirements \
   "$REQUIREMENTS_FILEPATH" \
   "$PROJECT_ROOT" \
   'keybert>=0.8' \
-  'better-profanity>=0.7' \
-  'google-genai>=1.0'
+  'better-profanity>=0.7'
 
 sed -i \
   -e '/^vob_subtitle_extractor==/d' \

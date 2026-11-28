@@ -16,7 +16,6 @@ cd vob_subtitle_extractor
 ./script/run.sh extract /path/to/rip-or-disc.iso 1 0 subs.srt
 ./script/run.sh tags /path/to/scrubbed.srt
 ./script/run.sh themes /path/to/scrubbed.srt
-./script/run.sh keywords_llm /path/to/scrubbed.srt
 ```
 
 To rebuild manually:
@@ -42,14 +41,9 @@ For theme tag and theme phrase extraction (`tags` and `themes` subcommands):
 pip install -e ".[tags]"
 ```
 
-For LLM keyword extraction (`keywords_llm` subcommand):
-
-```bash
-pip install -e ".[keywords_llm]"
-export GEMINI_API_SECRET=your-gemini-api-key
-```
-
 Python **3.11+** (see `.python-version`).
+
+For Gemini-backed tags, themes, and Common Sense Media-style content notes from a scrubbed SubRip file, use the sibling **[movie_keywords](../movie_keywords)** project (`movie_keywords SRT_FILEPATH` with `GEMINI_API_SECRET`).
 
 ### External tools (local only)
 
@@ -111,16 +105,6 @@ Optional flags on `themes`:
 - `--output-path` — write contiguous dialogue text to `OUTPUT_PATH/plain.txt`
 
 Both `tags` and `themes` require the **`tags`** optional extra locally (`pip install -e ".[tags]"`); included in the Docker image.
-
-Extract tags, themes, and Common Sense Media-style content notes via Gemini from a scrubbed SubRip file (optional official MPAA via IMDb):
-
-```bash
-export GEMINI_API_SECRET=your-gemini-api-key
-vob_subtitle_extractor keywords_llm /path/to/scrubbed.srt
-vob_subtitle_extractor keywords_llm /path/to/scrubbed.srt --imdb-id tt2140479
-```
-
-Stdout is a JSON object with `tags` chosen exclusively from the attached `asset/tags.txt` vocabulary, `themes`, Common Sense Media-style `content_negative` and `content_positive` as lists of `{category, rating, description}` objects (only ratings medium / medium-high / high; CSM 1–5 mapped to low, low-medium, medium, medium-high, high), and the `prompt` string sent to Gemini. Pass **`--imdb-id IMDB_ID`** to add official `mpaa_rating` and `mpaa_explanation` from IMDb. Requires the **`keywords_llm`** optional extra locally (`pip install -e ".[keywords_llm]"`) and **`GEMINI_API_SECRET`**; included in the Docker image (`./script/run.sh keywords_llm` forwards the secret when set, and extra flags such as `--imdb-id`).
 
 ## Input examples
 
