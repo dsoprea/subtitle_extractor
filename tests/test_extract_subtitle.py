@@ -302,10 +302,10 @@ def test_extract_pgs_calls_pgsocr(
 
 
 @mock.patch("vobsub.extract_subtitle.load_subtitle_stream_records")
-def test_extract_rejects_track_index_out_of_range(
+def test_extract_rejects_track_number_out_of_range(
         mock_load_subtitle_stream_records,
         tmp_path):
-    """extract fails when TRACK_INDEX is out of range."""
+    """extract fails when track_number is out of range."""
 
     disc_root = str(tmp_path / "dvd")
     output_directory_path = str(tmp_path / "out")
@@ -315,7 +315,7 @@ def test_extract_rejects_track_index_out_of_range(
         [_build_utf8_subtitle_stream_record()],
         _build_dvd_disc_input(disc_root))
 
-    with pytest.raises(ValueError, match="track_index out of range"):
+    with pytest.raises(ValueError, match="track_number out of range"):
         vobsub.extract_subtitle.extract_subtitle_track(
             disc_root,
             1,

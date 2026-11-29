@@ -21,7 +21,7 @@ To rebuild manually:
 ./script/build.sh
 ```
 
-Extract flags (`--keep-intermediate`, `--ifo-filepath`, `--tesseract-lang`) pass through after `TRACK_INDEX`.
+Extract flags (`--keep-intermediate`, `--ifo-filepath`, `--tesseract-lang`) pass through after `TRACK_NUMBER`.
 
 On first PGS OCR, PaddleOCR may download language models inside the container.
 
@@ -48,7 +48,7 @@ Install `pgsocr` separately when not using Docker. For DVD VobSub OCR, install T
 
 ## Usage
 
-List subtitle tracks (0-based `track_index` among subtitle streams only). Run `list_titles` first to choose `TITLE_NUMBER`:
+List subtitle tracks (0-based `track_number` among subtitle streams only). Run `list_titles` first to choose `TITLE_NUMBER`:
 
 ```bash
 vob_subtitle_extractor list_titles /path/to/rip-or-disc.iso
@@ -60,6 +60,8 @@ Extract one track to stdout (redirect to a file if needed):
 ```bash
 vob_subtitle_extractor extract /path/to/rip-or-disc.iso 1 0 > subs.srt
 ```
+
+`TITLE_NUMBER` and `TRACK_NUMBER` may be the literal `NULL` to pick from tables on stderr. Use `./script/run.sh extract` from an interactive terminal: when either positional is `NULL`, `run.sh` runs Docker with stdin attached (`-i`, not `-t`) so menus stay on stderr; SubRip is written inside the container to a bind-mounted `OUTPUT_SRT_FILEPATH` (host shell stdout redirect would hide interactive output).
 
 Optional flags on `extract`:
 

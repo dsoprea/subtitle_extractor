@@ -1,6 +1,7 @@
 import io
 from unittest import mock
 
+import vobsub.config.disc_input
 import vobsub.entrypoint.extract
 
 
@@ -15,6 +16,8 @@ def test_extract_help_documents_docker_host_output():
     assert "script/run.sh extract" in help_text
 
 
+@mock.patch("vobsub.disc_input.resolve_dvd_title_number")
+@mock.patch("vobsub.disc_input.detect_disc_kind")
 @mock.patch("vobsub.entrypoint.extract.sys.stdout.flush")
 @mock.patch("vobsub.entrypoint.extract.sys.stdout", new_callable=io.StringIO)
 @mock.patch(
@@ -32,7 +35,9 @@ def test_extract_main_writes_srt_to_stdout(
         mock_rmtree,
         mock_open,
         mock_stdout,
-        mock_stdout_flush):
+        mock_stdout_flush,
+        mock_detect_disc_kind,
+        mock_resolve_dvd_title_number):
     """extract subcommand writes SRT to stdout and removes the temp work directory."""
 
     mock_extract_subtitle_track.return_value = "/tmp/vobsub_extract_abc/en_0.srt"
@@ -66,6 +71,8 @@ def test_extract_main_writes_srt_to_stdout(
     mock_rmtree.assert_called_once_with("/tmp/vobsub_extract_abc")
 
 
+@mock.patch("vobsub.disc_input.resolve_dvd_title_number")
+@mock.patch("vobsub.disc_input.detect_disc_kind")
 @mock.patch("vobsub.entrypoint.extract.sys.stdout.flush")
 @mock.patch("vobsub.entrypoint.extract.sys.stdout", new_callable=io.StringIO)
 @mock.patch("vobsub.srt_timing.format_srt_cue_records_jsonl")
@@ -82,7 +89,9 @@ def test_extract_main_writes_jsonl_to_stdout(
         mock_load_srt_cue_records_from_filepath,
         mock_format_srt_cue_records_jsonl,
         mock_stdout,
-        mock_stdout_flush):
+        mock_stdout_flush,
+        mock_detect_disc_kind,
+        mock_resolve_dvd_title_number):
     """extract --jsonl writes JSON Lines cue records to stdout."""
 
     cue_records = [{
@@ -112,6 +121,8 @@ def test_extract_main_writes_jsonl_to_stdout(
     mock_stdout_flush.assert_called_once()
 
 
+@mock.patch("vobsub.disc_input.resolve_dvd_title_number")
+@mock.patch("vobsub.disc_input.detect_disc_kind")
 @mock.patch("vobsub.entrypoint.extract.sys.stderr", new_callable=io.StringIO)
 @mock.patch("vobsub.entrypoint.extract.sys.stdout", new_callable=io.StringIO)
 @mock.patch(
@@ -129,7 +140,9 @@ def test_extract_main_keeps_temp_work_directory_when_requested(
         mock_rmtree,
         mock_open,
         mock_stdout,
-        mock_stderr):
+        mock_stderr,
+        mock_detect_disc_kind,
+        mock_resolve_dvd_title_number):
     """extract --keep-intermediate leaves the temp work directory on disk."""
 
     mock_extract_subtitle_track.return_value = "/tmp/vobsub_extract_keep/en_0.srt"
@@ -146,6 +159,8 @@ def test_extract_main_keeps_temp_work_directory_when_requested(
     assert "/tmp/vobsub_extract_keep" in mock_stderr.getvalue()
 
 
+@mock.patch("vobsub.disc_input.resolve_dvd_title_number")
+@mock.patch("vobsub.disc_input.detect_disc_kind")
 @mock.patch("vobsub.entrypoint.extract.sys.stdout.flush")
 @mock.patch("vobsub.entrypoint.extract.sys.stdout", new_callable=io.StringIO)
 @mock.patch(
@@ -163,7 +178,9 @@ def test_extract_main_passes_output_path(
         mock_rmtree,
         mock_open,
         mock_stdout,
-        mock_stdout_flush):
+        mock_stdout_flush,
+        mock_detect_disc_kind,
+        mock_resolve_dvd_title_number):
     """extract --output-path forwards the per-VOB output directory parent."""
 
     mock_extract_subtitle_track.return_value = "/tmp/vobsub_extract_abc/en_0.srt"
@@ -186,3 +203,99 @@ def test_extract_main_passes_output_path(
         ifo_filepath=None,
         tesseract_language=None,
         output_path="/path/to/output")
+
+
+@mock.patch("vobsub.extract_subtitle.extract_subtitle_track")
+@mock.patch("vobsub.entrypoint.extract.shutil.rmtree")
+@mock.patch(
+    "vobsub.entrypoint.extract.tempfile.mkdtemp",
+    return_value="/tmp/vobsub_extract_abc")
+@mock.patch("vobsub.disc_input.resolve_dvd_title_number")
+@mock.patch("vobsub.disc_input.detect_disc_kind")
+@mock.patch("vobsub.disc_interactive_select.prompt_for_dvd_title_number")
+def test_extract_main_prompts_for_title_when_null(
+        mock_prompt_for_dvd_title_number,
+        mock_detect_disc_kind,
+        mock_resolve_dvd_title_number,
+        mock_mkdtemp,
+        mock_rmtree,
+        mock_extract_subtitle_track):
+    """extract NULL TITLE_NUMBER prompts before extracting."""
+
+    mock_detect_disc_kind.return_value = vobsub.config.disc_input.DISC_KIND_DVD_ISO
+    mock_prompt_for_dvd_title_number.return_value = 3
+    mock_extract_subtitle_track.return_value = "/tmp/vobsub_extract_abc/en_0.srt"
+
+    with mock.patch(
+            "vobsub.entrypoint.extract.open",
+            new_callable=mock.mock_open,
+            read_data=""):
+        with mock.patch(
+                "vobsub.entrypoint.extract.sys.stdout",
+                new_callable=io.StringIO):
+            exit_code = vobsub.entrypoint.extract.main([
+                "/path/to/disc.iso",
+                "NULL",
+                "0",
+            ])
+
+    assert exit_code == 0
+    mock_prompt_for_dvd_title_number.assert_called_once_with(
+        "/path/to/disc.iso")
+    mock_extract_subtitle_track.assert_called_once_with(
+        "/path/to/disc.iso",
+        3,
+        "/tmp/vobsub_extract_abc",
+        0,
+        keep_intermediate=False,
+        ifo_filepath=None,
+        tesseract_language=None,
+        output_path=None)
+
+
+@mock.patch("vobsub.extract_subtitle.extract_subtitle_track")
+@mock.patch("vobsub.entrypoint.extract.shutil.rmtree")
+@mock.patch(
+    "vobsub.entrypoint.extract.tempfile.mkdtemp",
+    return_value="/tmp/vobsub_extract_abc")
+@mock.patch("vobsub.disc_input.resolve_dvd_title_number")
+@mock.patch("vobsub.disc_input.detect_disc_kind")
+@mock.patch("vobsub.disc_interactive_select.prompt_for_subtitle_track_number")
+def test_extract_main_prompts_for_track_when_null(
+        mock_prompt_for_subtitle_track_number,
+        mock_detect_disc_kind,
+        mock_resolve_dvd_title_number,
+        mock_mkdtemp,
+        mock_rmtree,
+        mock_extract_subtitle_track):
+    """extract NULL TRACK_NUMBER prompts before extracting."""
+
+    mock_prompt_for_subtitle_track_number.return_value = 2
+    mock_extract_subtitle_track.return_value = "/tmp/vobsub_extract_abc/en_2.srt"
+
+    with mock.patch(
+            "vobsub.entrypoint.extract.open",
+            new_callable=mock.mock_open,
+            read_data=""):
+        with mock.patch(
+                "vobsub.entrypoint.extract.sys.stdout",
+                new_callable=io.StringIO):
+            exit_code = vobsub.entrypoint.extract.main([
+                "/path/to/disc",
+                "1",
+                "NULL",
+            ])
+
+    assert exit_code == 0
+    mock_prompt_for_subtitle_track_number.assert_called_once_with(
+        "/path/to/disc",
+        1)
+    mock_extract_subtitle_track.assert_called_once_with(
+        "/path/to/disc",
+        1,
+        "/tmp/vobsub_extract_abc",
+        2,
+        keep_intermediate=False,
+        ifo_filepath=None,
+        tesseract_language=None,
+        output_path=None)

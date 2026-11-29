@@ -79,10 +79,11 @@ def _build_largest_track_index_set(subtitle_stream_records):
     return largest_track_index_set
 
 
-def write_subtitle_stream_table_to_stdout(subtitle_stream_records):
-    """Print subtitle stream records as a tabulate table."""
+def _build_subtitle_stream_table_rows(
+        subtitle_stream_records,
+        largest_track_index_set):
+    """Return tabulate rows for subtitle stream records."""
 
-    largest_track_index_set = _build_largest_track_index_set(subtitle_stream_records)
     table_rows = []
 
     for subtitle_stream_record in subtitle_stream_records:
@@ -100,10 +101,21 @@ def write_subtitle_stream_table_to_stdout(subtitle_stream_records):
             _format_boolean_flag(subtitle_stream_record.default_track),
         ])
 
-    output_text = tabulate.tabulate(
+    return table_rows
+
+
+def _format_subtitle_stream_table(subtitle_stream_records):
+    """Return tabulate text for subtitle stream records."""
+
+    largest_track_index_set = _build_largest_track_index_set(subtitle_stream_records)
+    table_rows = _build_subtitle_stream_table_rows(
+        subtitle_stream_records,
+        largest_track_index_set)
+
+    return tabulate.tabulate(
         table_rows,
         headers=[
-            "track_index",
+            "track_number",
             "language",
             "kind",
             "largest",
@@ -116,8 +128,23 @@ def write_subtitle_stream_table_to_stdout(subtitle_stream_records):
         ],
         tablefmt="simple")
 
+
+def write_subtitle_stream_table_to_stdout(subtitle_stream_records):
+    """Print subtitle stream records as a tabulate table."""
+
+    output_text = _format_subtitle_stream_table(subtitle_stream_records)
+
     sys.stdout.write(output_text)
     sys.stdout.write("\n\n")
+
+
+def write_subtitle_stream_table_to_stderr(subtitle_stream_records):
+    """Print subtitle stream records for operator selection prompts on stderr."""
+
+    output_text = _format_subtitle_stream_table(subtitle_stream_records)
+
+    sys.stderr.write(output_text)
+    sys.stderr.write("\n\n")
 
 
 def _build_subtitle_stream_json_record(
@@ -126,7 +153,7 @@ def _build_subtitle_stream_json_record(
     """Return one list_subtitles row as a JSON-serializable dict."""
 
     return {
-        "track_index": subtitle_stream_record.track_index,
+        "track_number": subtitle_stream_record.track_index,
         "language": subtitle_stream_record.language,
         "kind": _format_subtitle_payload_kind(subtitle_stream_record.codec_kind),
         "largest": subtitle_stream_record.track_index in largest_track_index_set,

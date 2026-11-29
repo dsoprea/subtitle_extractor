@@ -85,6 +85,40 @@ def write_dvd_list_titles_table_to_stdout(dvd_title_records):
     sys.stdout.write("\n")
 
 
+def write_dvd_list_titles_table_to_stderr(dvd_title_records):
+    """Print DVD title records for operator selection prompts on stderr."""
+
+    table_rows = []
+
+    for dvd_title_record in dvd_title_records:
+        table_rows.append([
+            dvd_title_record.title_number,
+            _format_length_label(dvd_title_record.length_seconds),
+            dvd_title_record.chapter_count,
+            _format_resolution_label(dvd_title_record),
+            _format_definition_label(dvd_title_record),
+            _format_boolean_flag(dvd_title_record.is_longest_track),
+        ])
+
+    output_text = tabulate.tabulate(
+        table_rows,
+        headers=[
+            "title_number",
+            "duration",
+            "chapters",
+            "resolution",
+            "definition",
+            "main_feature",
+        ],
+        tablefmt="simple")
+
+    sys.stderr.write(output_text)
+    sys.stderr.write("\n\n")
+    sys.stderr.write(
+        "Main feature: The title with the longest duration\n")
+    sys.stderr.write("\n")
+
+
 def _build_dvd_list_titles_json_record(dvd_title_record):
     """Return one list_titles row as a JSON-serializable dict."""
 

@@ -278,7 +278,7 @@ def extract_subtitle_track(
         disc_root,
         title_number,
         output_directory_path,
-        track_index,
+        track_number,
         *,
         keep_intermediate=False,
         ifo_filepath=None,
@@ -298,16 +298,16 @@ def extract_subtitle_track(
         disc_root,
         title_number)
 
-    if track_index < 0 or track_index >= len(subtitle_stream_records):
+    if track_number < 0 or track_number >= len(subtitle_stream_records):
         raise ValueError(
-            "track_index out of range: {track_index} (subtitle track count "
+            "track_number out of range: {track_number} (subtitle track count "
             "is {track_count})".format(
-                track_index=track_index,
+                track_number=track_number,
                 track_count=len(subtitle_stream_records)))
 
     subtitle_stream_record = vobsub.subtitle_stream.get_subtitle_stream_record_by_track_index(
         subtitle_stream_records,
-        track_index)
+        track_number)
     language = subtitle_stream_record.language
 
     if ifo_filepath is None:
@@ -316,7 +316,7 @@ def extract_subtitle_track(
     output_srt_filepath = _build_output_srt_filepath(
         output_directory_path,
         language,
-        track_index)
+        track_number)
 
     progress_bar = None
 
@@ -325,7 +325,8 @@ def extract_subtitle_track(
             if subtitle_stream_record.dvd_stream_id is None:
                 raise ValueError(
                     "DVD subtitle track is missing dvd_stream_id for "
-                    "track_index={track_index}".format(track_index=track_index))
+                    "track_number={track_number}".format(
+                        track_number=track_number))
 
             resolved_tesseract_language = _resolve_tesseract_language(
                 language,
@@ -344,7 +345,7 @@ def extract_subtitle_track(
         progress_bar = vobsub.cli_progress.StderrProgressBar(
             _build_bluray_extract_progress_step_count())
 
-        temp_mkv_filepath = _build_temp_mkv_filepath(output_directory_path, track_index)
+        temp_mkv_filepath = _build_temp_mkv_filepath(output_directory_path, track_number)
         mkvmerge_mux_source, mkvmerge_mux_prefix_arguments = (
             vobsub.disc_input.build_mkvmerge_mux_invocation(disc_input))
 
@@ -356,7 +357,7 @@ def extract_subtitle_track(
             mkvmerge_append_sources=disc_input.mkvmerge_append_sources,
             mkvmerge_title_selection_arguments=mkvmerge_mux_prefix_arguments)
         temp_mkv_track_id = _get_single_subtitle_track_id_from_mkv(temp_mkv_filepath)
-        extract_prefix = _build_extract_prefix(output_directory_path, track_index)
+        extract_prefix = _build_extract_prefix(output_directory_path, track_number)
 
         progress_bar.advance("demux subtitle payload")
         vobsub.adapter.mkvextract.run_extract_track(
@@ -372,7 +373,7 @@ def extract_subtitle_track(
             progress_bar.advance("convert to SRT")
             _convert_text_extract_to_srt(
                 output_directory_path,
-                track_index,
+                track_number,
                 codec_kind,
                 output_srt_filepath)
 
@@ -383,7 +384,7 @@ def extract_subtitle_track(
             progress_bar.advance("OCR VobSub to SRT")
             _convert_vobsub_extract_to_srt(
                 output_directory_path,
-                track_index,
+                track_number,
                 output_srt_filepath,
                 resolved_tesseract_language,
                 ifo_filepath)
@@ -393,22 +394,22 @@ def extract_subtitle_track(
             progress_bar.advance("OCR PGS to SRT")
             _convert_pgs_extract_to_srt(
                 output_directory_path,
-                track_index,
+                track_number,
                 output_srt_filepath,
                 resolved_ocr_language)
 
         else:
             raise ValueError(
-                "unsupported subtitle codec for track_index={track_index}: "
+                "unsupported subtitle codec for track_number={track_number}: "
                 "codec_id={codec_id}, codec={codec}".format(
-                    track_index=track_index,
+                    track_number=track_number,
                     codec_id=subtitle_stream_record.codec_id,
                     codec=subtitle_stream_record.codec))
 
         if not keep_intermediate:
             intermediate_filepaths = _collect_intermediate_filepaths(
                 output_directory_path,
-                track_index)
+                track_number)
             _remove_intermediate_paths(intermediate_filepaths)
 
         return output_srt_filepath
