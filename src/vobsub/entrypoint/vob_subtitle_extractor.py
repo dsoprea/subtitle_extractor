@@ -6,7 +6,6 @@ import vobsub.entrypoint.extract
 import vobsub.entrypoint.list_chapters
 import vobsub.entrypoint.list_subtitles
 import vobsub.entrypoint.list_titles
-import vobsub.entrypoint.profanity
 import vobsub.entrypoint.titles
 
 
@@ -24,8 +23,6 @@ def build_subcommand_mains_by_name():
             vobsub.entrypoint.list_subtitles.main),
         vobsub.config.entrypoint.vob_subtitle_extractor.EXTRACT_SUBCOMMAND: (
             vobsub.entrypoint.extract.main),
-        vobsub.config.entrypoint.vob_subtitle_extractor.PROFANITY_SUBCOMMAND: (
-            vobsub.entrypoint.profanity.main),
     }
 
 def build_argument_parser():

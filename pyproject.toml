@@ -14,9 +14,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-profanity = [
-    "better-profanity>=0.7",
-]
 dev = [
     "pytest>=8.0",
 ]

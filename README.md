@@ -35,7 +35,7 @@ pip install -e ".[dev]"
 
 Python **3.11+** (see `.python-version`).
 
-For tags, themes, and Common Sense Media-style content notes from a scrubbed SubRip file, use the sibling **[movie_keywords](../movie_keywords)** project (`movie_keywords SRT_FILEPATH` with `GEMINI_API_SECRET`).
+For profanity detection, tags, themes, and Common Sense Media-style content notes from a scrubbed SubRip file, use the sibling **[movie_keywords](../movie_keywords)** project (`movie_keywords profanity` / `movie_keywords keywords` with optional `GEMINI_API_SECRET` for keywords).
 
 ### External tools (local only)
 

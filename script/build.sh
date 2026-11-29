@@ -46,8 +46,7 @@ source "$EXPORT_SCRIPT_FILEPATH"
 
 export_editable_project_requirements \
   "$REQUIREMENTS_FILEPATH" \
-  "$PROJECT_ROOT" \
-  'better-profanity>=0.7'
+  "$PROJECT_ROOT"
 
 sed -i \
   -e '/^vob_subtitle_extractor==/d' \
