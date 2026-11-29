@@ -3,7 +3,6 @@
 # Run vob_subtitle_extractor in Docker with host paths bind-mounted at the same
 # absolute paths inside the container. Builds the image on demand when missing.
 # Usage:
-#   run.sh titles DISC_ROOT
 #   run.sh list_titles DISC_ROOT
 #   run.sh list_chapters DISC_ROOT TITLE_NUMBER
 #   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
@@ -20,7 +19,6 @@ EXTRACT_CONTAINER_OUTPUT_PATH="/tmp/output"
 usage_help() {
   cat <<'USAGE'
 Usage:
-  run.sh titles DISC_ROOT
   run.sh list_titles DISC_ROOT
   run.sh list_chapters DISC_ROOT TITLE_NUMBER
   run.sh list_subtitles DISC_ROOT TITLE_NUMBER
@@ -200,7 +198,7 @@ while [[ $# -gt 0 ]]; do
       usage_help
       exit 0
       ;;
-    titles | list_titles | list_chapters | list_subtitles | extract)
+    list_titles | list_chapters | list_subtitles | extract)
       break
       ;;
     *)
@@ -219,26 +217,6 @@ shift
 ensure_image_available
 
 case "$SUBCOMMAND" in
-  titles)
-    if [[ $# -ge 1 ]] && is_help_argument "$1"; then
-      show_container_subcommand_help titles
-      exit 0
-    fi
-
-    if [[ $# -lt 1 ]]; then
-      die "usage: run.sh titles DISC_ROOT"
-    fi
-
-    DISC_ROOT="$(resolve_absolute_path "$1")"
-    shift
-
-    run_docker \
-      -v "${DISC_ROOT}:${DISC_ROOT}:ro" \
-      "$IMAGE_TAG" \
-      titles "$DISC_ROOT" \
-      "$@"
-    ;;
-
   list_titles)
     if [[ $# -ge 1 ]] && is_help_argument "$1"; then
       show_container_subcommand_help list_titles
@@ -363,6 +341,6 @@ case "$SUBCOMMAND" in
     ;;
 
   *)
-    die "unknown subcommand: ${SUBCOMMAND} (expected titles, list_titles, list_chapters, list_subtitles, or extract)"
+    die "unknown subcommand: ${SUBCOMMAND} (expected list_titles, list_chapters, list_subtitles, or extract)"
     ;;
 esac

@@ -5,16 +5,14 @@
 ## Docker
 
 - **`./script/build.sh [image_tag]`** — export `requirements.docker.txt`, then `docker build` (default tag `vob_subtitle_extractor:latest`). Bundles `ffmpeg`, `lsdvd`, MKVToolNix, Tesseract, `subtile-ocr`, `pgsocr`, and the package.
-- **`./script/run.sh titles DISC_ROOT`** — build or rebuild the image when needed, then run `titles` with the disc bind-mounted read-only at the same absolute path.
 - **`./script/run.sh list_titles DISC_ROOT`** — build or rebuild when needed, then run `list_titles` with the disc bind-mounted read-only at the same absolute path.
 - **`./script/run.sh list_chapters DISC_ROOT TITLE_NUMBER`** — build or rebuild when needed, then run `list_chapters` with the disc bind-mounted read-only at the same absolute path.
 - **`./script/run.sh list_subtitles DISC_ROOT TITLE_NUMBER`** — build or rebuild when needed, then run `list_subtitles` with the disc bind-mounted read-only at the same absolute path. `run.sh` compares source mtimes to the local image and rebuilds automatically after code edits; run `./script/build.sh` to force a rebuild.
 - **`./script/run.sh extract DISC_ROOT TITLE_NUMBER TRACK_INDEX OUTPUT_SRT_FILEPATH`** — build on demand if needed, then run `extract` with disc (ro) bind-mounted at the same absolute path. Redirects container stdout to `OUTPUT_SRT_FILEPATH`. Always passes `--output-path /tmp/output` inside the container. With `run.sh … --output-path HOST_DIR`, creates `HOST_DIR` and `HOST_DIR/per_vob` on the host and bind-mounts `HOST_DIR` to `/tmp/output` so per-VOB SRT files land on the host. Other extract flags pass through after `OUTPUT_SRT_FILEPATH`.
 ## CLI
 
-- **`vob_subtitle_extractor titles DISC_ROOT`** — list DVD titles (`title_number`, length, subpicture count, `largest` flag for the longest title) via `lsdvd`, or Blu-ray playlists via `mkvmerge`; use the number with `list_subtitles` / `extract`.
 - **`vob_subtitle_extractor list_titles DISC_ROOT`** — list DVD titles or Blu-ray playlists with `title_number`, `duration`, `chapters`, `resolution` (e.g. `720x480` or `1920x1080`), `definition` (`NTSC` / `PAL` on DVD, video format or height label on Blu-ray), and `main_feature` (`yes` on the longest title or playlist); use the number with `list_subtitles` / `extract`. Pass **`--json`** to write a JSON array to stdout instead of a table.
-- **`vob_subtitle_extractor list_chapters DISC_ROOT TITLE_NUMBER`** — list DVD chapters for one title with `Chapter`, `Length`, and `Time Offset` via `lsdvd`; use the title number from `list_titles` or `titles`. For DVD folder rips, the selected title number is written to stderr before the table. Pass **`--jsonl`** to write one JSON object per chapter (`chapter_number`, `time_offset_seconds`, `time_offset`, `length_seconds`, `length`) per line instead of a table.
+- **`vob_subtitle_extractor list_chapters DISC_ROOT TITLE_NUMBER`** — list DVD chapters for one title with `Chapter`, `Length`, and `Time Offset` via `lsdvd`; use the title number from `list_titles`. For DVD folder rips, the selected title number is written to stderr before the table. Pass **`--jsonl`** to write one JSON object per chapter (`chapter_number`, `time_offset_seconds`, `time_offset`, `length_seconds`, `length`) per line instead of a table.
 - **`vob_subtitle_extractor list_subtitles DISC_ROOT TITLE_NUMBER`** — enumerate subtitle tracks for one DVD title or Blu-ray playlist; prints a table with subtitle-only `track_index` (0-based), language, `kind` (`text` or `bitmap`), `largest` (`yes` once per language for the preferred track — DVD Large over Normal/Undefined, else default flag, else lowest `track_index`), codec, `content` (DVD lsdvd Content label when present), name, forced, and default flags. For DVD folder rips, the selected title number is written to stderr before the table. Pass **`--json`** to write a JSON array to stdout instead of a table.
 - **`vob_subtitle_extractor extract DISC_ROOT TITLE_NUMBER TRACK_INDEX`** — extract one track and write SubRip to stdout. `TITLE_NUMBER` and `TRACK_INDEX` are required; `TRACK_INDEX` matches `list_subtitles` for the same `TITLE_NUMBER`, not the global mkvmerge stream id. OCR language is taken from the selected track (use `--tesseract-lang` when the Tesseract code differs). Pass **`--jsonl`** to write one JSON object per cue (`cue_number`, absolute seconds, timestamps, `text`) per line instead of SubRip. Intermediate files use a system temp directory removed on exit unless `--keep-intermediate`.
 Profanity detection and LLM-backed movie tags, themes, and content notes from subtitle dialogue live in the sibling **[movie_keywords](../movie_keywords)** project (`movie_keywords profanity` / `movie_keywords keywords`).
@@ -30,7 +28,7 @@ Not accepted: pre-muxed `.mkv` as primary input.
 ## Extraction pipeline
 
 1. Discover subtitle tracks:
-   - **DVD folder** (`VIDEO_TS/`) — `lsdvd -x` on the selected DVD title (use `list_titles` or `titles` to pick `TITLE_NUMBER`)
+   - **DVD folder** (`VIDEO_TS/`) — `lsdvd -x` on the selected DVD title (use `list_titles` to pick `TITLE_NUMBER`)
    - **DVD ISO** — `mkvmerge --identify` with `--title`
    - **Blu-ray folder / ISO** — `mkvmerge --identify` with `--playlist`
 2. Subtitle-only temp MKV for the selected track:

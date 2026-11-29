@@ -6,15 +6,12 @@ import vobsub.entrypoint.extract
 import vobsub.entrypoint.list_chapters
 import vobsub.entrypoint.list_subtitles
 import vobsub.entrypoint.list_titles
-import vobsub.entrypoint.titles
 
 
 def build_subcommand_mains_by_name():
     """Map vob_subtitle_extractor subcommand names to entrypoint main callables."""
 
     return {
-        vobsub.config.entrypoint.vob_subtitle_extractor.TITLES_SUBCOMMAND: (
-            vobsub.entrypoint.titles.main),
         vobsub.config.entrypoint.vob_subtitle_extractor.LIST_TITLES_SUBCOMMAND: (
             vobsub.entrypoint.list_titles.main),
         vobsub.config.entrypoint.vob_subtitle_extractor.LIST_CHAPTERS_SUBCOMMAND: (

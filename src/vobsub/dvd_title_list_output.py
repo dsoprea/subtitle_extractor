@@ -51,33 +51,6 @@ def _format_definition_label(dvd_title_record):
     return dvd_title_record.video_format
 
 
-def write_dvd_title_table_to_stdout(dvd_title_records):
-    """Print DVD title records as a tabulate table."""
-
-    table_rows = []
-
-    for dvd_title_record in dvd_title_records:
-        table_rows.append([
-            dvd_title_record.title_number,
-            _format_length_label(dvd_title_record.length_seconds),
-            dvd_title_record.subpicture_count,
-            _format_boolean_flag(dvd_title_record.is_longest_track),
-        ])
-
-    output_text = tabulate.tabulate(
-        table_rows,
-        headers=[
-            "title_number",
-            "length",
-            "subpictures",
-            "largest",
-        ],
-        tablefmt="simple")
-
-    sys.stdout.write(output_text)
-    sys.stdout.write("\n\n")
-
-
 def write_dvd_list_titles_table_to_stdout(dvd_title_records):
     """Print DVD title records with duration, chapters, definition, and main feature."""
 

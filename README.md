@@ -10,7 +10,6 @@ Pre-muxed `.mkv` files are **not** accepted as input.
 
 ```bash
 cd vob_subtitle_extractor
-./script/run.sh titles /path/to/rip-or-disc.iso
 ./script/run.sh list_titles /path/to/rip-or-disc.iso
 ./script/run.sh list_subtitles /path/to/rip-or-disc.iso 1
 ./script/run.sh extract /path/to/rip-or-disc.iso 1 0 subs.srt
@@ -49,7 +48,7 @@ Install `pgsocr` separately when not using Docker. For DVD VobSub OCR, install T
 
 ## Usage
 
-List subtitle tracks (0-based `track_index` among subtitle streams only). Run `list_titles` or `titles` first to choose `TITLE_NUMBER`:
+List subtitle tracks (0-based `track_index` among subtitle streams only). Run `list_titles` first to choose `TITLE_NUMBER`:
 
 ```bash
 vob_subtitle_extractor list_titles /path/to/rip-or-disc.iso
@@ -73,7 +72,7 @@ Optional flags on `extract`:
 DVD folder (contains `VIDEO_TS/`):
 
 ```bash
-./script/run.sh titles /media/dvd/MyMovie
+./script/run.sh list_titles /media/dvd/MyMovie
 ./script/run.sh list_subtitles /media/dvd/MyMovie 1
 ```
 
@@ -102,7 +101,7 @@ pytest
 With a real rip and tools installed (Docker or local):
 
 ```bash
-./script/run.sh titles /path/to/VIDEO_TS_parent
+./script/run.sh list_titles /path/to/VIDEO_TS_parent
 ./script/run.sh list_subtitles /path/to/VIDEO_TS_parent 1
 ./script/run.sh extract /path/to/VIDEO_TS_parent 1 0 subs.srt
 ```
