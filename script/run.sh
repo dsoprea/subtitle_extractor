@@ -102,7 +102,6 @@ get_newest_project_source_epoch() {
   # Hand-edited inputs only (not requirements.docker.txt — build.sh regenerates it every run).
   find \
     "$PROJECT_ROOT/src/vobsub" \
-    "$PROJECT_ROOT/asset" \
     "$PROJECT_ROOT/pyproject.toml" \
     "$PROJECT_ROOT/Dockerfile" \
     "$PROJECT_ROOT/script/build.sh" \
