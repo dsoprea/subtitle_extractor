@@ -1,16 +1,16 @@
 import argparse
 
-import vobsub.config.entrypoint.vob_subtitle_extractor
+import vobsub.config.entrypoint.subtitle_extractor
 import vobsub.disc_title_list
 import vobsub.dvd_title_list_output
 
 
 def build_argument_parser():
-    """Build argparse for vob_subtitle_extractor list_titles."""
+    """Build argparse for subtitle_extractor list_titles."""
 
     parser = argparse.ArgumentParser(
         prog="{prog_name} list_titles".format(
-            prog_name=vobsub.config.entrypoint.vob_subtitle_extractor.PROG_NAME),
+            prog_name=vobsub.config.entrypoint.subtitle_extractor.PROG_NAME),
         description="List DVD titles or Blu-ray playlists with duration, chapters, "
         "resolution, and definition")
 

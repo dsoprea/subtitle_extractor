@@ -2,18 +2,18 @@ import argparse
 import sys
 
 import vobsub.config.disc_input
-import vobsub.config.entrypoint.vob_subtitle_extractor
+import vobsub.config.entrypoint.subtitle_extractor
 import vobsub.disc_input
 import vobsub.dvd_chapter_list_output
 import vobsub.dvd_subtitle_lsdvd
 
 
 def build_argument_parser():
-    """Build argparse for vob_subtitle_extractor list_chapters."""
+    """Build argparse for subtitle_extractor list_chapters."""
 
     parser = argparse.ArgumentParser(
         prog="{prog_name} list_chapters".format(
-            prog_name=vobsub.config.entrypoint.vob_subtitle_extractor.PROG_NAME),
+            prog_name=vobsub.config.entrypoint.subtitle_extractor.PROG_NAME),
         description="List DVD chapters with length for one title")
 
     parser.add_argument(

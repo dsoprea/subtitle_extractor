@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-import vobsub.config.entrypoint.vob_subtitle_extractor
+import vobsub.config.entrypoint.subtitle_extractor
 import vobsub.entrypoint.extract
 import vobsub.entrypoint.list_chapters
 import vobsub.entrypoint.list_subtitles
@@ -9,30 +9,30 @@ import vobsub.entrypoint.list_titles
 
 
 def build_subcommand_mains_by_name():
-    """Map vob_subtitle_extractor subcommand names to entrypoint main callables."""
+    """Map subtitle_extractor subcommand names to entrypoint main callables."""
 
     return {
-        vobsub.config.entrypoint.vob_subtitle_extractor.LIST_TITLES_SUBCOMMAND: (
+        vobsub.config.entrypoint.subtitle_extractor.LIST_TITLES_SUBCOMMAND: (
             vobsub.entrypoint.list_titles.main),
-        vobsub.config.entrypoint.vob_subtitle_extractor.LIST_CHAPTERS_SUBCOMMAND: (
+        vobsub.config.entrypoint.subtitle_extractor.LIST_CHAPTERS_SUBCOMMAND: (
             vobsub.entrypoint.list_chapters.main),
-        vobsub.config.entrypoint.vob_subtitle_extractor.LIST_SUBTITLES_SUBCOMMAND: (
+        vobsub.config.entrypoint.subtitle_extractor.LIST_SUBTITLES_SUBCOMMAND: (
             vobsub.entrypoint.list_subtitles.main),
-        vobsub.config.entrypoint.vob_subtitle_extractor.EXTRACT_SUBCOMMAND: (
+        vobsub.config.entrypoint.subtitle_extractor.EXTRACT_SUBCOMMAND: (
             vobsub.entrypoint.extract.main),
     }
 
 def build_argument_parser():
-    """Build the argparse parser for the vob_subtitle_extractor console script."""
+    """Build the argparse parser for the subtitle_extractor console script."""
 
     parser = argparse.ArgumentParser(
-        prog=vobsub.config.entrypoint.vob_subtitle_extractor.PROG_NAME,
+        prog=vobsub.config.entrypoint.subtitle_extractor.PROG_NAME,
         description="Extract subtitle tracks from DVD/Blu-ray rips and ISO images")
     subparsers = parser.add_subparsers(
         dest="subcommand",
         required=True)
 
-    for subcommand_name in vobsub.config.entrypoint.vob_subtitle_extractor.SUBCOMMAND_NAMES:
+    for subcommand_name in vobsub.config.entrypoint.subtitle_extractor.SUBCOMMAND_NAMES:
         subparsers.add_parser(
             subcommand_name,
             help=subcommand_name)

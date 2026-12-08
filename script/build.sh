@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Build the vob_subtitle_extractor Docker image (Dockerfile at project root).
+# Build the subtitle_extractor Docker image (Dockerfile at project root).
 # Usage: build.sh [image_tag]
 
 set -euo pipefail
@@ -10,7 +10,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIRECTORY/.." && pwd)"
 SERVER_ROOT="$(cd "$PROJECT_ROOT/../server" && pwd)"
 DOCKERFILE_FILEPATH="${PROJECT_ROOT}/Dockerfile"
 REQUIREMENTS_FILEPATH="${PROJECT_ROOT}/requirements.docker.txt"
-IMAGE_TAG="${1:-vob_subtitle_extractor:latest}"
+IMAGE_TAG="${1:-subtitle_extractor:latest}"
 EXPORT_SCRIPT_FILEPATH="${SERVER_ROOT}/script/support/export_python_requirements.sh"
 DOCKER_EXPORT_PYTHON_VERSION="3.12.0"
 
@@ -21,7 +21,7 @@ Usage: build.sh [image_tag]
 Export requirements.docker.txt from an editable install using Python 3.12 (matching
 the Docker image), then build with docker build. subtile-ocr is compiled from Rust
 in the Dockerfile; pgsocr is installed during the image build.
-Default image tag: vob_subtitle_extractor:latest
+Default image tag: subtitle_extractor:latest
 
   -h, --help  Show this help
 USAGE
@@ -49,7 +49,7 @@ export_editable_project_requirements \
   "$PROJECT_ROOT"
 
 sed -i \
-  -e '/^vob_subtitle_extractor==/d' \
+  -e '/^subtitle_extractor==/d' \
   -e '/^extract_disc_subtitles==/d' \
   "$REQUIREMENTS_FILEPATH"
 

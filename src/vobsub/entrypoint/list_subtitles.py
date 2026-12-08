@@ -2,17 +2,17 @@ import argparse
 import sys
 
 import vobsub.config.disc_input
-import vobsub.config.entrypoint.vob_subtitle_extractor
+import vobsub.config.entrypoint.subtitle_extractor
 import vobsub.extract_subtitle
 import vobsub.subtitle_list_output
 
 
 def build_argument_parser():
-    """Build argparse for vob_subtitle_extractor list_subtitles."""
+    """Build argparse for subtitle_extractor list_subtitles."""
 
     parser = argparse.ArgumentParser(
         prog="{prog_name} list_subtitles".format(
-            prog_name=vobsub.config.entrypoint.vob_subtitle_extractor.PROG_NAME),
+            prog_name=vobsub.config.entrypoint.subtitle_extractor.PROG_NAME),
         description="List subtitle tracks on a DVD/Blu-ray rip or ISO")
 
     parser.add_argument(

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Run vob_subtitle_extractor in Docker with host paths bind-mounted at the same
+# Run subtitle_extractor in Docker with host paths bind-mounted at the same
 # absolute paths inside the container. Builds the image on demand when missing.
 # Usage:
 #   run.sh list_titles DISC_ROOT
@@ -13,7 +13,7 @@ set -euo pipefail
 SCRIPT_DIRECTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIRECTORY/.." && pwd)"
 BUILD_SCRIPT_FILEPATH="${SCRIPT_DIRECTORY}/build.sh"
-IMAGE_TAG="vob_subtitle_extractor:latest"
+IMAGE_TAG="subtitle_extractor:latest"
 EXTRACT_CONTAINER_OUTPUT_PATH="/tmp/output"
 EXTRACT_SRT_BIND_MOUNT_DIRECTORY="/vobsub_srt_out"
 EXTRACT_USE_INTERACTIVE_DOCKER=false
@@ -220,7 +220,7 @@ build_interactive_extract_shell_command() {
   local -a EXTRACT_CONTAINER_FLAGS=("$@")
 
   local CONTAINER_SRT_FILEPATH="${EXTRACT_SRT_BIND_MOUNT_DIRECTORY}/${OUTPUT_SRT_BASENAME}"
-  local COMMAND_TEXT="vob_subtitle_extractor"
+  local COMMAND_TEXT="subtitle_extractor"
 
   COMMAND_TEXT+=" $(quote_for_sh extract)"
   COMMAND_TEXT+=" $(quote_for_sh "$DISC_ROOT")"

@@ -1,4 +1,4 @@
-# vob_subtitle_extractor
+# subtitle_extractor
 
 Extract subtitle tracks from ripped DVD `VIDEO_TS` folders, Blu-ray `BDMV` folders, or disc images (`.iso` / `.udf`) to SubRip (`.srt`).
 
@@ -9,7 +9,7 @@ Pre-muxed `.mkv` files are **not** accepted as input.
 `run.sh` builds the image on demand the first time it is needed, and rebuilds when `src/vobsub/`, `pyproject.toml`, the Dockerfile, or `script/build.sh` change (plain `docker build`, not buildx; ignores local `*.egg-info` and regenerated `requirements.docker.txt`):
 
 ```bash
-cd vob_subtitle_extractor
+cd subtitle_extractor
 ./script/run.sh list_titles /path/to/rip-or-disc.iso
 ./script/run.sh list_subtitles /path/to/rip-or-disc.iso 1
 ./script/run.sh extract /path/to/rip-or-disc.iso 1 0 subs.srt
@@ -28,7 +28,7 @@ On first PGS OCR, PaddleOCR may download language models inside the container.
 ## Local install
 
 ```bash
-cd vob_subtitle_extractor
+cd subtitle_extractor
 pip install -e ".[dev]"
 ```
 
@@ -51,14 +51,14 @@ Install `pgsocr` separately when not using Docker. For DVD VobSub OCR, install T
 List subtitle tracks (0-based `track_number` among subtitle streams only). Run `list_titles` first to choose `TITLE_NUMBER`:
 
 ```bash
-vob_subtitle_extractor list_titles /path/to/rip-or-disc.iso
-vob_subtitle_extractor list_subtitles /path/to/rip-or-disc.iso 1
+subtitle_extractor list_titles /path/to/rip-or-disc.iso
+subtitle_extractor list_subtitles /path/to/rip-or-disc.iso 1
 ```
 
 Extract one track to stdout (redirect to a file if needed):
 
 ```bash
-vob_subtitle_extractor extract /path/to/rip-or-disc.iso 1 0 > subs.srt
+subtitle_extractor extract /path/to/rip-or-disc.iso 1 0 > subs.srt
 ```
 
 `TITLE_NUMBER` and `TRACK_NUMBER` may be the literal `NULL` to pick from tables on stderr. Use `./script/run.sh extract` from an interactive terminal: when either positional is `NULL`, `run.sh` runs Docker with stdin attached (`-i`, not `-t`) so menus stay on stderr; SubRip is written inside the container to a bind-mounted `OUTPUT_SRT_FILEPATH` (host shell stdout redirect would hide interactive output).

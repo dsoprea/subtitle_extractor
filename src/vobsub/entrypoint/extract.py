@@ -5,7 +5,7 @@ import tempfile
 
 import vobsub.config.disc_input
 import vobsub.config.entrypoint.extract
-import vobsub.config.entrypoint.vob_subtitle_extractor
+import vobsub.config.entrypoint.subtitle_extractor
 import vobsub.disc_input
 import vobsub.disc_interactive_select
 import vobsub.extract_subtitle
@@ -40,14 +40,14 @@ HOST_DIR/per_vob).
 
 
 def build_argument_parser():
-    """Build argparse for vob_subtitle_extractor extract."""
+    """Build argparse for subtitle_extractor extract."""
 
     interactive_sentinel = (
         vobsub.config.entrypoint.extract.INTERACTIVE_NUMBER_SENTINEL)
 
     parser = argparse.ArgumentParser(
         prog="{prog_name} extract".format(
-            prog_name=vobsub.config.entrypoint.vob_subtitle_extractor.PROG_NAME),
+            prog_name=vobsub.config.entrypoint.subtitle_extractor.PROG_NAME),
         description=(
             "Extract one subtitle track; write SubRip or JSON Lines to stdout"),
         epilog=EXTRACT_DOCKER_HOST_OUTPUT_EPILOG,

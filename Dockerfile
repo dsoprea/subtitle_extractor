@@ -35,4 +35,4 @@ COPY ./ /app/
 
 RUN pip install --no-cache-dir --no-build-isolation -e .
 
-ENTRYPOINT ["vob_subtitle_extractor"]
+ENTRYPOINT ["subtitle_extractor"]
