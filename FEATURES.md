@@ -39,7 +39,7 @@ Not accepted: pre-muxed `.mkv` as primary input.
    - Text UTF-8 / SubRip — copy
    - ASS — in-tree ASS→SRT (simple dialogue)
    - VobSub — `subtile-ocr` + Tesseract
-   - PGS — `pgsocr` (PaddleOCR)
+   - PGS — `pgsocr` (Tesseract)
 
 Language for OCR and temp output filenames is read from the selected subtitle track.
 

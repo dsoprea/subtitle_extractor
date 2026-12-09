@@ -28,11 +28,11 @@ def run_pgsocr(
         "-o",
         output_directory_path,
         "-m",
-        "paddleocr",
+        "tesseract",
         "-l",
         ocr_language,
         "-f",
-        "SRT",
+        "srt",
     ]
 
     vobsub.adapter.subprocess_run.run_command_checked(

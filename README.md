@@ -23,7 +23,7 @@ To rebuild manually:
 
 Extract flags (`--keep-intermediate`, `--ifo-filepath`, `--tesseract-lang`) pass through after `TRACK_NUMBER`.
 
-On first PGS OCR, PaddleOCR may download language models inside the container.
+PGS OCR uses the same Tesseract install as VobSub (`tesseract-ocr` / language packs in Docker).
 
 ## Local install
 
