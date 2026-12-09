@@ -22,6 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr-eng \
     libglib2.0-0 \
     libgomp1 \
+    && ln -sfn /usr/share/tesseract-ocr/5/tessdata /usr/share/tesseract-ocr/tessdata \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=subtile_ocr_builder /usr/local/cargo/bin/subtile-ocr /usr/local/bin/subtile-ocr
@@ -29,7 +30,7 @@ COPY --from=subtile_ocr_builder /usr/local/cargo/bin/subtile-ocr /usr/local/bin/
 COPY requirements.docker.txt /tmp/requirements.docker.txt
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
     pip install --no-cache-dir -r /tmp/requirements.docker.txt && \
-    pip install --no-cache-dir pgsocr
+    pip install --no-cache-dir pgsocr "Pillow>=10.0.0,<13"
 
 COPY ./ /app/
 

@@ -301,6 +301,22 @@ def test_extract_pgs_calls_pgsocr(
     mock_run_pgsocr.assert_called_once()
 
 
+def test_find_extracted_filepath_resolves_extensionless_mkvextract_pgs(tmp_path):
+    """PGS demux may omit the .sup suffix on the mkvextract output path."""
+
+    work_directory_path = tmp_path / "work"
+    work_directory_path.mkdir()
+    prefix_filepath = work_directory_path / "vobsub_extract_0"
+    prefix_filepath.write_bytes(b"sup-bytes")
+
+    resolved_sup_filepath = vobsub.extract_subtitle._find_extracted_filepath(
+        str(work_directory_path),
+        0,
+        ".sup")
+
+    assert resolved_sup_filepath == str(prefix_filepath)
+
+
 @mock.patch("vobsub.extract_subtitle.load_subtitle_stream_records")
 def test_extract_rejects_track_number_out_of_range(
         mock_load_subtitle_stream_records,

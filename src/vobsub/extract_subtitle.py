@@ -119,10 +119,30 @@ def _find_extracted_filepath(output_directory_path, track_index, extension):
     """Return filepath for mkvextract output with given extension."""
 
     prefix = _build_extract_prefix(output_directory_path, track_index)
-
-    return "{prefix}{extension}".format(
+    filepath_with_extension = "{prefix}{extension}".format(
         prefix=prefix,
         extension=extension)
+
+    if os.path.isfile(filepath_with_extension):
+        return filepath_with_extension
+
+    # mkvextract may write extensionless payloads (PGS on some mkvtoolnix builds).
+    if os.path.isfile(prefix):
+        return prefix
+
+    prefix_basename = os.path.basename(prefix)
+    for entry_name in sorted(os.listdir(output_directory_path)):
+        if not entry_name.startswith(prefix_basename):
+            continue
+
+        candidate_filepath = os.path.join(output_directory_path, entry_name)
+        if not os.path.isfile(candidate_filepath):
+            continue
+
+        if entry_name.endswith(extension):
+            return candidate_filepath
+
+    return filepath_with_extension
 
 
 def _move_file_to_output(source_filepath, destination_filepath):

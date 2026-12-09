@@ -23,7 +23,7 @@ To rebuild manually:
 
 Extract flags (`--keep-intermediate`, `--ifo-filepath`, `--tesseract-lang`) pass through after `TRACK_NUMBER`.
 
-PGS OCR uses the same Tesseract install as VobSub (`tesseract-ocr` / language packs in Docker).
+PGS OCR uses the same Tesseract install as VobSub (`tesseract-ocr` / language packs in Docker). The image pins `Pillow<13` because `pgsocr` 0.1.5 breaks on Pillow 13+.
 
 ## Local install
 

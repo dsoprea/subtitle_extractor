@@ -2,6 +2,16 @@
 
 Notes on non-obvious failures seen in the wild.
 
+## pgsocr + Pillow 13 (`TypeError` in `ImagePalette._tobytes`)
+
+**Symptom:** PGS extract reaches `OCR PGS to SRT`, then `pgsocr` crashes with `TypeError: only integer scalar arrays can be converted to a scalar index` inside `PIL.ImagePalette._tobytes` while processing the first subtitle bitmap (`img.putalpha` in `pgsocr/img_utils.py`). Stderr may show `0lines` on the tqdm bar before the traceback.
+
+**Root cause:** `pgsocr` 0.1.5 builds palette images in a way that **Pillow 13** no longer accepts. `pip install pgsocr` in the Docker image pulled Pillow 13 as a transitive dependency.
+
+**Fix in this repo:** Dockerfile installs `pgsocr` with `Pillow>=10.0.0,<13`. Pillow 11.x completes One_Chance PGS OCR successfully.
+
+**Prevention:** After changing Docker Python deps, smoke-test PGS OCR on a Blu-ray rip, not only unit tests (PGS path is integration-heavy).
+
 ## DVD VOB subtitles missing until deep ffprobe (`VTS_01_1.VOB` starts at 19:56)
 
 **Symptom:** Extracted SRT for a DVD title starts ~20 minutes in (e.g. first cue at `00:19:56` on *The Accountant* title 1). Large gaps appear later (e.g. no cues from ~39 min to ~91 min). `ffprobe` on `VTS_01_1.VOB` shows video and audio only — no `dvd_subtitle` streams.
