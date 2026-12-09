@@ -41,6 +41,11 @@ if command -v pyenv >/dev/null 2>&1; then
   export PYENV_VERSION="$DOCKER_EXPORT_PYTHON_VERSION"
 fi
 
+# Stale src/*.egg-info from older distribution names pollutes pip freeze during export.
+while IFS= read -r -d '' EGG_INFO_DIRECTORY_PATH; do
+  rm -rf "$EGG_INFO_DIRECTORY_PATH"
+done < <(find "$PROJECT_ROOT/src" -type d -name '*.egg-info' -print0)
+
 # shellcheck source=../../server/script/support/export_python_requirements.sh
 source "$EXPORT_SCRIPT_FILEPATH"
 
@@ -51,6 +56,7 @@ export_editable_project_requirements \
 sed -i \
   -e '/^subtitle_extractor==/d' \
   -e '/^extract_disc_subtitles==/d' \
+  -e '/^vob_subtitle_extractor==/d' \
   "$REQUIREMENTS_FILEPATH"
 
 cd "$PROJECT_ROOT"
